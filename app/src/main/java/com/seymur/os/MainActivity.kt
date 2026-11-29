@@ -1,211 +1,448 @@
 package com.seymur.os
 
+import android.app.Activity
 import android.app.ActivityManager
+import android.app.role.RoleManager
+import android.app.usage.StorageStatsManager
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.os.Environment
+import android.os.StatFs
+import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.provider.MediaStore
 import android.provider.Settings
-import android.view.LayoutInflater
+import android.util.Base64
+import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.TextView
+import android.view.WindowInsets
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
-import java.text.SimpleDateFormat
-import java.util.Date
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.text.Collator
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
-class MainActivity : ComponentActivity() {
+/**
+ * Seymur OS - əsas ekran (launcher). İnterfeys assets/index.html faylındadır,
+ * bu sinif ona telefonun real məlumatlarını və əməliyyatlarını verir.
+ * WebView yalnız tətbiqin daxili səhifəsini açır; internet icazəsi yoxdur.
+ */
+class MainActivity : Activity() {
 
-    private lateinit var time: TextView
-    private lateinit var stats: TextView
+    private lateinit var web: WebView
+    private val iconCache = ConcurrentHashMap<String, String>()
+    private var torchId: String? = null
+    @Volatile private var torchOn = false
+    @Volatile private var insetTop = 0
+    @Volatile private var insetBottom = 0
 
-    private val uiHandler = Handler(Looper.getMainLooper())
-    private val clockTick = object : Runnable {
-        override fun run() {
-            updateClock()
-            uiHandler.postDelayed(this, 30_000)
+    private val cameraManager by lazy { getSystemService(Context.CAMERA_SERVICE) as CameraManager }
+    private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchId) {
+                torchOn = enabled
+                js("onTorch", "$enabled")
+            }
         }
     }
-    private val statsTick = object : Runnable {
-        override fun run() {
-            updateStats()
-            uiHandler.postDelayed(this, 5_000)
-        }
-    }
-
-    // Fənər vəziyyəti
-    private var cameraId: String? = null
-    private var torchOn = false
-
-    private val requestCameraPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) toggleFlash()
-            else Toast.makeText(this, "Fənər üçün kamera icazəsi lazımdır", Toast.LENGTH_SHORT).show()
-        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        torchId = findTorch()
 
-        time = findViewById(R.id.time)
-        stats = findViewById(R.id.stats)
+        web = WebView(this)
+        web.setBackgroundColor(Color.rgb(7, 8, 13))
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.allowContentAccess = false
+        web.settings.textZoom = 100
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+        web.isVerticalScrollBarEnabled = false
+        web.isHorizontalScrollBarEnabled = false
+        web.setOnLongClickListener { true }
+        web.webViewClient = object : WebViewClient() {
+            // Heç bir xarici səhifə açılmır
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
-        setupTorchId()
-        updateClock()
-        updateStats()
-
-        findViewById<Button>(R.id.apps).setOnClickListener { showApps() }
-        findViewById<Button>(R.id.settings).setOnClickListener { openSettings() }
-        findViewById<Button>(R.id.privacy).setOnClickListener {
-            safeStart(Intent(Settings.ACTION_PRIVACY_SETTINGS))
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                recreate()
+                return true
+            }
         }
-        findViewById<Button>(R.id.wifi).setOnClickListener {
-            safeStart(Intent(Settings.ACTION_WIFI_SETTINGS))
-        }
-        findViewById<Button>(R.id.bright).setOnClickListener {
-            safeStart(Intent(Settings.ACTION_DISPLAY_SETTINGS))
-        }
-        findViewById<Button>(R.id.flash).setOnClickListener { onFlashClicked() }
-        findViewById<EditText>(R.id.search).setOnEditorActionListener { v, _, _ ->
-            launchSearch(v.text.toString())
-            true
-        }
-
-        // Home ekranı olduğu üçün "geri" düyməsi tətbiqi bağlamasın
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { /* heç nə etmə */ }
-        })
+        web.addJavascriptInterface(Bridge(), "Android")
+        setContentView(web)
+        applyEdgeToEdge()
+        web.loadUrl("file:///android_asset/index.html")
     }
 
     override fun onResume() {
         super.onResume()
-        uiHandler.post(clockTick)
-        uiHandler.post(statsTick)
+        web.onResume()
+        cameraManager.registerTorchCallback(torchCallback, null)
+        js("onResumeApp")
     }
 
     override fun onPause() {
+        cameraManager.unregisterTorchCallback(torchCallback)
+        web.onPause()
         super.onPause()
-        uiHandler.removeCallbacks(clockTick)
-        uiHandler.removeCallbacks(statsTick)
     }
 
-    private fun updateClock() {
-        time.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
     }
 
-    private fun updateStats() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) js("goHome")
+    }
+
+    // Əsas ekran olduğu üçün "geri" tətbiqi bağlamır
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        js("onBack")
+    }
+
+    private fun applyEdgeToEdge() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        window.setDecorFitsSystemWindows(false)
+        web.setOnApplyWindowInsetsListener { _, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val keyboard = insets.getInsets(WindowInsets.Type.ime())
+            val density = resources.displayMetrics.density
+            insetTop = (bars.top / density).toInt()
+            insetBottom = (maxOf(bars.bottom, keyboard.bottom) / density).toInt()
+            js("onInsets", "$insetTop,$insetBottom")
+            WindowInsets.CONSUMED
+        }
+    }
+
+    private fun js(function: String, args: String = "") {
+        runOnUiThread {
+            if (::web.isInitialized) web.evaluateJavascript("window.$function && window.$function($args)", null)
+        }
+    }
+
+    // ---------------- Telefon məlumatları ----------------
+
+    private fun collectStats(): JSONObject {
+        val o = JSONObject()
+
+        val memory = ActivityManager.MemoryInfo()
+        (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
+        o.put("ramTotal", memory.totalMem).put("ramFree", memory.availMem).put("lowMemory", memory.lowMemory)
+
+        var diskTotal: Long
+        var diskFree: Long
         try {
-            val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
-            val battery = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            val am = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-            val mi = ActivityManager.MemoryInfo()
-            am.getMemoryInfo(mi)
-            val usedRam = (mi.totalMem - mi.availMem) / (1024 * 1024)
-            val totalRam = mi.totalMem / (1024 * 1024)
-            stats.text = "🔋 Batareya: $battery%\n🧠 RAM: $usedRam / $totalRam MB\n🛡 Sistem: Android ${Build.VERSION.RELEASE}"
+            val storage = getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager
+            diskTotal = storage.getTotalBytes(StorageManager.UUID_DEFAULT)
+            diskFree = storage.getFreeBytes(StorageManager.UUID_DEFAULT)
         } catch (e: Exception) {
-            stats.text = "Məlumat alına bilmədi"
+            val fs = StatFs(Environment.getDataDirectory().path)
+            diskTotal = fs.totalBytes
+            diskFree = fs.availableBytes
         }
-    }
+        o.put("diskTotal", diskTotal).put("diskFree", diskFree)
 
-    private fun showApps() {
-        val pm = packageManager
-        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
-            .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
-            .sortedBy { pm.getApplicationLabel(it).toString().lowercase() }
-
-        val inflater = LayoutInflater.from(this)
-        val adapter = object : ArrayAdapter<ApplicationInfo>(this, 0, apps) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val row = convertView ?: inflater.inflate(android.R.layout.simple_list_item_1, parent, false)
-                val app = apps[position]
-                val text = row.findViewById<TextView>(android.R.id.text1)
-                text.text = pm.getApplicationLabel(app)
-                text.setCompoundDrawablesWithIntrinsicBounds(pm.getApplicationIcon(app), null, null, null)
-                text.compoundDrawablePadding = 24
-                return row
-            }
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (battery != null) {
+            val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
+            val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            o.put("battery", level * 100 / scale)
+            o.put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+            o.put("temperature", battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0)
+            o.put("voltage", battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0))
+            o.put("health", battery.getIntExtra(BatteryManager.EXTRA_HEALTH, 0))
         }
 
-        AlertDialog.Builder(this)
-            .setTitle("Seymur App Drawer")
-            .setAdapter(adapter) { _, which ->
-                safeStart(pm.getLaunchIntentForPackage(apps[which].packageName))
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        o.put(
+            "network", when {
+                caps == null -> "none"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                else -> "other"
             }
-            .setNegativeButton("Bağla", null)
-            .show()
+        )
+
+        o.put("manufacturer", Build.MANUFACTURER)
+        o.put("model", Build.MODEL)
+        o.put("android", Build.VERSION.RELEASE)
+        o.put("sdk", Build.VERSION.SDK_INT)
+        o.put("patch", Build.VERSION.SECURITY_PATCH)
+        o.put("cores", Runtime.getRuntime().availableProcessors())
+        o.put("abi", Build.SUPPORTED_ABIS.firstOrNull() ?: "")
+        o.put("chip", if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else Build.HARDWARE)
+
+        @Suppress("DEPRECATION")
+        val display = windowManager.defaultDisplay
+        o.put("screenWidth", display.mode.physicalWidth)
+        o.put("screenHeight", display.mode.physicalHeight)
+        o.put("refresh", Math.round(display.refreshRate))
+
+        o.put("sensors", (getSystemService(Context.SENSOR_SERVICE) as SensorManager).getSensorList(Sensor.TYPE_ALL).size)
+        o.put("uptime", SystemClock.elapsedRealtime() / 1000)
+
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        o.put("volume", audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max)
+        o.put("hasTorch", torchId != null).put("torch", torchOn)
+        o.put("isHome", isHome())
+        return o
     }
 
-    private fun launchSearch(q: String) {
-        if (q.isBlank()) return
-        val pm = packageManager
-        val match = pm.getInstalledApplications(0).firstOrNull {
-            pm.getLaunchIntentForPackage(it.packageName) != null &&
-                pm.getApplicationLabel(it).toString().contains(q, true)
+    // ---------------- Tətbiqlər ----------------
+
+    private fun listApps(): JSONArray {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val collator = Collator.getInstance(Locale("az"))
+        val apps = packageManager.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .map {
+                ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString() to
+                    it.loadLabel(packageManager).toString()
+            }
+            .sortedWith(Comparator { a, b -> collator.compare(a.second, b.second) })
+        val result = JSONArray()
+        apps.forEach { result.put(JSONObject().put("id", it.first).put("name", it.second)) }
+        return result
+    }
+
+    /** Dock üçün ilkin tətbiqlər: zəng, mesaj, brauzer, kamera */
+    private fun defaultApps(): JSONArray {
+        val intents = listOf(
+            Intent(Intent.ACTION_DIAL),
+            Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")),
+            Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+        )
+        val result = JSONArray()
+        intents.forEach { intent ->
+            packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName?.let { result.put(it) }
         }
-        if (match != null) safeStart(pm.getLaunchIntentForPackage(match.packageName))
-        else Toast.makeText(this, "Tapılmadı: $q", Toast.LENGTH_SHORT).show()
+        return result
     }
 
-    private fun openSettings() {
-        safeStart(Intent(Settings.ACTION_SETTINGS))
-    }
-
-    private fun setupTorchId() {
-        try {
-            val cm = getSystemService(CAMERA_SERVICE) as CameraManager
-            cameraId = cm.cameraIdList.firstOrNull {
-                cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    private fun renderIcon(id: String): String {
+        val component = ComponentName.unflattenFromString(id) ?: return ""
+        return try {
+            val icon = packageManager.getActivityIcon(component)
+            val size = 168
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            if (icon is AdaptiveIconDrawable) {
+                // Android formasını tətbiq etmədən tam kvadrat çəkilir, künclər interfeysdə yumrulanır
+                val extra = size / 4
+                listOfNotNull(icon.background, icon.foreground).forEach {
+                    it.setBounds(-extra, -extra, size + extra, size + extra)
+                    it.draw(canvas)
+                }
+            } else {
+                canvas.drawColor(Color.rgb(244, 244, 247))
+                val pad = size / 10
+                icon.setBounds(pad, pad, size - pad, size - pad)
+                icon.draw(canvas)
             }
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         } catch (e: Exception) {
-            cameraId = null
+            ""
         }
     }
 
-    private fun onFlashClicked() {
-        if (cameraId == null) {
-            Toast.makeText(this, "Bu cihazda fənər tapılmadı", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestCameraPermission.launch(android.Manifest.permission.CAMERA)
-            return
-        }
-        toggleFlash()
+    private fun launchApp(id: String) {
+        val component = ComponentName.unflattenFromString(id) ?: return
+        start(
+            Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setComponent(component)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        )
     }
 
-    private fun toggleFlash() {
-        val id = cameraId ?: return
-        try {
-            val cm = getSystemService(CAMERA_SERVICE) as CameraManager
-            torchOn = !torchOn
-            cm.setTorchMode(id, torchOn)
-        } catch (e: Exception) {
-            torchOn = false
-            Toast.makeText(this, "Fənər idarəsi cihaz tərəfindən məhdudlaşdırıldı", Toast.LENGTH_SHORT).show()
-        }
+    private fun showAppInfo(id: String) {
+        val component = ComponentName.unflattenFromString(id) ?: return
+        start(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", component.packageName, null)
+            )
+        )
     }
 
-    private fun safeStart(intent: Intent?) {
-        if (intent == null) return
+    // ---------------- Sistem əməliyyatları ----------------
+
+    private fun openTarget(target: String) {
+        val action = when (target) {
+            "wifi" -> Settings.ACTION_WIFI_SETTINGS
+            "data" -> Settings.ACTION_WIRELESS_SETTINGS
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS
+            "airplane" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS
+            "display" -> Settings.ACTION_DISPLAY_SETTINGS
+            "sound" -> Settings.ACTION_SOUND_SETTINGS
+            "battery" -> Intent.ACTION_POWER_USAGE_SUMMARY
+            "storage" -> Settings.ACTION_INTERNAL_STORAGE_SETTINGS
+            "privacy" -> Settings.ACTION_PRIVACY_SETTINGS
+            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+            "about" -> Settings.ACTION_DEVICE_INFO_SETTINGS
+            "home" -> Settings.ACTION_HOME_SETTINGS
+            "camera" -> MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+            else -> Settings.ACTION_SETTINGS
+        }
+        start(Intent(action))
+    }
+
+    private fun start(intent: Intent) {
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, "Açıla bilmədi", Toast.LENGTH_SHORT).show()
+            toast("Açıla bilmədi")
+        }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun findTorch(): String? = try {
+        val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        manager.cameraIdList.firstOrNull {
+            manager.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun switchTorch() {
+        val id = torchId
+        if (id == null) {
+            toast("Bu cihazda fənər tapılmadı")
+            return
+        }
+        try {
+            cameraManager.setTorchMode(id, !torchOn)
+        } catch (e: Exception) {
+            toast("Fənər hazırda əlçatan deyil")
+        }
+    }
+
+    private fun isHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                return roles.isRoleHeld(RoleManager.ROLE_HOME)
+            }
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName == packageName
+    }
+
+    private fun askToBeHome() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val roles = getSystemService(RoleManager::class.java)
+            if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && !roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(roles.createRequestRoleIntent(RoleManager.ROLE_HOME), 7)
+                    return
+                } catch (e: Exception) {
+                    // Aşağıdakı ayarlar pəncərəsi açılır
+                }
+            }
+        }
+        openTarget("home")
+    }
+
+    // ---------------- İnterfeys körpüsü ----------------
+
+    inner class Bridge {
+        @JavascriptInterface
+        fun insets(): String = JSONObject().put("top", insetTop).put("bottom", insetBottom).toString()
+
+        @JavascriptInterface
+        fun stats(): String = collectStats().toString()
+
+        @JavascriptInterface
+        fun apps(): String = listApps().toString()
+
+        @JavascriptInterface
+        fun defaults(): String = defaultApps().toString()
+
+        @JavascriptInterface
+        fun icon(id: String): String = iconCache.get(id) ?: renderIcon(id).also { iconCache.put(id, it) }
+
+        @JavascriptInterface
+        fun launch(id: String) {
+            runOnUiThread { launchApp(id) }
+        }
+
+        @JavascriptInterface
+        fun appInfo(id: String) {
+            runOnUiThread { showAppInfo(id) }
+        }
+
+        @JavascriptInterface
+        fun open(target: String) {
+            runOnUiThread { openTarget(target) }
+        }
+
+        @JavascriptInterface
+        fun toggleTorch() {
+            runOnUiThread { switchTorch() }
+        }
+
+        @JavascriptInterface
+        fun setVolume(percent: Int) {
+            try {
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (percent.coerceIn(0, 100) * max + 50) / 100, 0)
+            } catch (e: Exception) {
+                // "Narahat etməyin" rejimində sistem dəyişikliyi rədd edə bilər
+            }
+        }
+
+        @JavascriptInterface
+        fun requestHome() {
+            runOnUiThread { askToBeHome() }
+        }
+
+        @JavascriptInterface
+        fun haptic() {
+            runOnUiThread { web.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
         }
     }
 }
