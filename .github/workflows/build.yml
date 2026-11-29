@@ -27,8 +27,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk SeymurOS.apk
-          gh release create "v2.1-build${{ github.run_number }}" SeymurOS.apk \
+          gh release create "v2.2-build${{ github.run_number }}" SeymurOS.apk \
             --target "${{ github.sha }}" \
-            --title "Seymur OS 2.1 (qurma ${{ github.run_number }})" \
+            --title "Seymur OS 2.2 (qurma ${{ github.run_number }})" \
             --notes "SeymurOS.apk faylını telefona yükləyib quraşdırın." \
             --latest
