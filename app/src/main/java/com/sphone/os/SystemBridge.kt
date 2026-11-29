@@ -282,6 +282,7 @@ class SystemBridge(private val activity: Activity) {
             "update" -> listOf(action("android.settings.SYSTEM_UPDATE_SETTINGS"), action(Settings.ACTION_DEVICE_INFO_SETTINGS))
             "batterysaver" -> listOf(action(Settings.ACTION_BATTERY_SAVER_SETTINGS))
             "textsize" -> listOf(action(Settings.ACTION_DISPLAY_SETTINGS))
+            "gestures" -> listOf(action("com.android.settings.GESTURE_NAVIGATION_SETTINGS"), action(Settings.ACTION_DISPLAY_SETTINGS))
             "alarm" -> listOf(action(AlarmClock.ACTION_SHOW_ALARMS))
             "calculator" -> listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR))
             else -> listOf(action(Settings.ACTION_SETTINGS))

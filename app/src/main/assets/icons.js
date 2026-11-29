@@ -81,6 +81,13 @@ function clockAngles(now = new Date()) {
   const m = now.getMinutes();
   return { h: (now.getHours() % 12) * 30 + m / 2, m: m * 6 };
 }
+// Batareya rəngi: az (20%-ə qədər) qırmızı, orta sarı, 80%-dən yuxarı yaşıl
+const BATTERY = { low: ['#ff8a80', '#e5261c'], mid: ['#ffe45c', '#f2ae00'], high: ['#6bf29a', '#17a84c'] };
+const batteryPair = (level) => BATTERY[level >= 80 ? 'high' : level > 20 ? 'mid' : 'low'];
+const batteryColor = (level) => level >= 80 ? '#2fd266' : level > 20 ? '#ffc400' : '#ff3b30';
+// Telefonun hazırkı enerjisi; status yenilənəndə dəyişir
+const power = { level: 100, charging: false };
+
 const WEEKDAYS = ['Bazar', 'B. ertəsi', 'Ç. axşamı', 'Çərşənbə', 'C. axşamı', 'Cümə', 'Şənbə'];
 
 const ART = {
@@ -193,11 +200,16 @@ const ART = {
     + solid('<rect x="36" y="12" width="28" height="49" rx="14"/>', grad('#fbfcfd', '#8d949e', 'h'), '#555c66', 4)
     + `<path d="M39 25h22M37 33h26M37 41h26M39 49h22" stroke="#4d545e" stroke-width="2.200" stroke-linecap="round" opacity=".75"/><rect x="42" y="16" width="6" height="26" rx="3" fill="#fff" opacity=".75"/>`),
 
-  energy: () => tile('#17634a', '#03140d', '#010805', shadow(50, 85, 28)
-    + `<rect x="41" y="9" width="18" height="12" rx="4" fill="${grad('#e8edf0', '#7d878f', 'h')}"/>`
-    + solid('<rect x="28" y="18" width="44" height="64" rx="13"/>', grad('#9df5cf', '#2b8f68', 'h'), '#0d4a33', 4)
-    + `<rect x="33" y="39" width="34" height="38" rx="9" fill="${grad('#4dffb0', '#06a263')}"/><rect x="33" y="22" width="8" height="52" rx="4" fill="#fff" opacity=".35"/>`
-    + solid('<path d="M55 27L36 54h12l-4 22 20-29H52z" stroke-linejoin="round"/>', grad('#fff9c9', '#ffc51c'), '#a97a00', 4)),
+  energy: () => {
+    const level = Math.max(0, Math.min(100, power.level)), [light, dark] = batteryPair(level), fill = Math.max(5, Math.round(55 * level / 100));
+    return tile('#3a4640', '#0a100d', '#030504', shadow(50, 85, 28)
+      + `<rect x="41" y="9" width="18" height="12" rx="4" fill="${grad('#e8edf0', '#7d878f', 'h')}"/>`
+      + solid('<rect x="28" y="18" width="44" height="64" rx="13"/>', grad('#dfe7e3', '#8b9791', 'h'), '#414a45', 4)
+      + `<rect x="33" y="22" width="34" height="55" rx="9" fill="#101714"/><rect x="33" y="${77 - fill}" width="34" height="${fill}" rx="${Math.min(9, fill / 2)}" fill="${grad(light, dark)}"/><rect x="36" y="25" width="7" height="49" rx="3.500" fill="#fff" opacity=".28"/>`
+      + (power.charging
+        ? solid('<path d="M55 27L36 54h12l-4 22 20-29H52z" stroke-linejoin="round"/>', grad('#ffffff', '#e6f0ea'), '#2c3a33', 3)
+        : txt(50, 58.500, level > 99 ? 17 : 21, '#06100b', level) + txt(50, 57, level > 99 ? 17 : 21, '#fff', level)));
+  },
 
   // S Phone-un öz mağaza ikonu: kəhrəba çanta və parıltı
   store: () => tile('#8f7dff', '#2d1b9c', '#190d63', shadow(50, 85, 34)
@@ -268,6 +280,11 @@ const GLYPHS = {
   reset: '<path d="M4 12a8 8 0 1 0 2.500-5.800M4 3.500v4.700h4.700"/>',
   play: '<path class="s" d="M8 5.500v13l11-6.500z"/>',
   pause: '<path d="M8.500 6v12M15.500 6v12" stroke-width="3.600"/>',
+  star: '<path class="s" d="M12 3l2.700 5.700 6.300.8-4.600 4.300 1.200 6.200-5.600-3.100-5.600 3.100 1.200-6.200L3 9.500l6.300-.8z"/>',
+  phone: '<path class="s" d="M6.500 3l3 .8 1.200 4-2 1.700c1.2 2.600 3.200 4.6 5.8 5.800l1.700-2 4 1.200.8 3c-.4 2.200-2 3.500-4 3.500C9.500 21 3 14.500 3 7c0-2 1.300-3.600 3.500-4z"/>',
+  messages: '<path class="s" d="M5 4h14a2.500 2.500 0 0 1 2.500 2.500v8A2.500 2.500 0 0 1 19 17h-8l-5.500 4 1-4H5a2.500 2.500 0 0 1-2.500-2.500v-8A2.500 2.500 0 0 1 5 4z"/>',
+  trash: '<path d="M4.500 6.500h15M9.500 6V4h5v2M6.500 6.500l1 14h9l1-14M10 10.500v6M14 10.500v6"/>',
+  folder: '<path class="s" d="M3 6.500A2 2 0 0 1 5 4.500h4.500l2 2.500H19a2 2 0 0 1 2 2v8.500a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   prev: '<path class="s" d="M19 6v12l-8.500-6zM11.500 6v12L3 12z"/>',
   next: '<path class="s" d="M5 6v12l8.500-6zM12.500 6v12L21 12z"/>'
 };
@@ -281,7 +298,7 @@ const COLOR = {
   device: ['#8d97a2', '#333a42'], info: ['#aab4be', '#59636e'], location: ['#7ed957', '#2f8a14'], general: ['#aab4be', '#59636e'], globe: ['#6cb6ff', '#1f66c4'],
   keyboard: ['#9aa6b4', '#4a5666'], access: ['#62a8ff', '#1457c9'], user: ['#b79bff', '#5b3fc4'], update: ['#52d6e8', '#0b8096'], code: ['#6a7480', '#222a33'],
   search: ['#aab4be', '#59636e'], open: ['#4fc9a0', '#127a5f'], plus: ['#5fe39b', '#0f8f55'], minus: ['#ff8a80', '#c53a32'], front: ['#b498ff', '#6440c9'],
-  reset: ['#ff9d66', '#c94a14'], play: ['#ff8fab', '#d42d63'], pause: ['#ff8fab', '#d42d63'], prev: ['#ff8fab', '#d42d63'], next: ['#ff8fab', '#d42d63'], off: ['#d9dfdc', '#97a29d']
+  reset: ['#ff9d66', '#c94a14'], star: ['#ffd95e', '#e09400'], batHigh: BATTERY.high, batMid: ['#ffd633', '#d99400'], batLow: BATTERY.low, phone: ['#5fe39b', '#0f8f55'], messages: ['#6cb6ff', '#1f66c4'], trash: ['#ff8a80', '#c53a32'], folder: ['#ffca5c', '#d28a06'], play: ['#ff8fab', '#d42d63'], pause: ['#ff8fab', '#d42d63'], prev: ['#ff8fab', '#d42d63'], next: ['#ff8fab', '#d42d63'], off: ['#d9dfdc', '#97a29d']
 };
 const svg = (name) => `<svg class="i" viewBox="0 0 24 24">${GLYPHS[name]}</svg>`;
 // 3D düymə: rəngli qübbə, yan divar və kölgəli ağ nişan

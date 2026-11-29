@@ -94,7 +94,8 @@ class Screen(private val context: Context, private val screenMode: String, priva
         if (ready) view.evaluateJavascript(code, null)
     }
 
-    private fun pushInsets() = js("window.onInsets && window.onInsets($insetTop, $insetBottom)")
+    private fun pushInsets() =
+        js("window.onInsets && window.onInsets($insetTop, $insetBottom, ${Gestures.system(context)})")
 
     private fun push(intent: Intent?) {
         if (ready) js("window.onBattery && window.onBattery(${Battery.read(context, intent).json()})")

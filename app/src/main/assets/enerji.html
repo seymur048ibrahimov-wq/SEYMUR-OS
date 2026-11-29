@@ -87,7 +87,7 @@ footer i{display:block;width:120px;height:4px;border-radius:3px;background:var(-
 
 /* ===================== ƏSAS TƏTBİQ ===================== */
 #main{position:fixed;inset:0;display:flex;flex-direction:column}
-#scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(var(--top) + 12px) 16px calc(var(--bottom) + 106px)}
+#scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:calc(var(--top) + 12px) 16px calc(var(--bottom) + var(--hb,0px) + 106px)}
 #scroll::-webkit-scrollbar{display:none}
 .head{display:flex;align-items:center;justify-content:space-between;margin:2px 4px 14px}
 .head small{display:block;font-size:11px;font-weight:800;letter-spacing:3px;color:var(--osd)}
@@ -146,7 +146,7 @@ h2{font-size:12.5px;font-weight:700;color:var(--sub);text-transform:uppercase;le
 .ses .t small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
 .empty{text-align:center;padding:50px 26px;color:var(--sub);font-size:14.5px;line-height:1.5}
 .danger{display:block;width:100%;padding:15px;color:#d9363e;font-weight:600;background:var(--card);border-radius:18px;margin-top:14px}
-nav{position:absolute;left:16px;right:16px;bottom:calc(var(--bottom) + 12px);display:flex;padding:6px;border-radius:30px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 34px rgba(16,40,32,.16);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7)}
+nav{position:absolute;left:16px;right:16px;bottom:calc(var(--bottom) + var(--hb,0px) + 8px);display:flex;padding:6px;border-radius:30px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);box-shadow:0 12px 34px rgba(16,40,32,.16);backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7)}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:24px;font-size:11px;font-weight:700;color:var(--sub)}
 nav button svg{width:23px;height:23px;fill:currentColor}
 nav button.sel{background:#eef2f1;background:color-mix(in srgb,var(--os) 15%,transparent);color:var(--osd)}
@@ -180,10 +180,11 @@ nav button.sel{background:#eef2f1;background:color-mix(in srgb,var(--os) 15%,tra
   <nav id="tabs"></nav>
 </div>
 
+<script src="gestures.js"></script>
 <script>
 'use strict';
 const A = window.Android;
-const VERSION = '4.0';
+const VERSION = '6.0';
 const $ = id => document.getElementById(id);
 const get = (fn, fallback) => { try { return JSON.parse(A[fn]()); } catch (e) { return fallback; } };
 
@@ -238,7 +239,8 @@ function paintOs() {
 }
 function accent() {
   let pair = COLORS[S.color];
-  if (!pair) pair = B.level <= 15 ? ['#ff5a52','#9c1712'] : B.level <= 35 ? ['#f5a524','#9a5b00'] : osPair();
+  // Avtomatik rəng: 20%-ə qədər qırmızı, orta sarı, 80%-dən yuxarı yaşıl
+  if (!pair) pair = B.level >= 80 ? ['#3ee07a','#0d8a3d'] : B.level > 20 ? ['#ffd426','#b97e00'] : ['#ff5a50','#a3140f'];
   return pair;
 }
 function applyAccent(el) {
@@ -420,7 +422,7 @@ function settingsView() {
       ${toggle('onlyLocked', 'Yalnız ekran bağlı olanda', 'Telefonu işlədərkən qarşınıza çıxmasın')}
       ${seg('style', 'Görünüş', [['battery','Batareya'],['ring','Halqa'],['wave','Dalğa']])}
       ${seg('bg', 'Fon', [['dark','Qara (qənaətli)'],['light','Ağ']])}
-      <div class="block"><div>Rəng <small style="color:var(--sub);font-weight:400">(birincisi səviyyəyə görə dəyişir)</small></div><div class="dots">${dots.map(([k,c]) =>
+      <div class="block"><div>Rəng <small style="color:var(--sub);font-weight:400">(birincisi səviyyəyə görə: qırmızı, sarı, yaşıl)</small></div><div class="dots">${dots.map(([k,c]) =>
         `<button class="dot ${S.color === k ? 'sel' : ''}" style="background:${c}" data-set="color" data-val="${k}" aria-label="${k}"></button>`).join('')}</div></div>
       ${seg('duration', 'Ekranda qalma müddəti', [[10,'10 san'],[30,'30 san'],[60,'1 dəq'],[0,'Daim']])}
       ${toggle('clock', 'Saat və tarix')}
@@ -496,9 +498,10 @@ window.onBattery = data => {
     if (tab === 'home' && key !== shown) { shown = key; render(true); }
   } else updateCharge();
 };
-window.onInsets = (top, bottom) => {
+window.onInsets = (top, bottom, gesture) => {
   document.documentElement.style.setProperty('--top', top + 'px');
   document.documentElement.style.setProperty('--bottom', bottom + 'px');
+  document.body.classList.toggle('sysgesture', !!gesture);
 };
 window.onResumeApp = () => { S = get('settings', S); B = get('battery', B); if (MODE === 'main') render(true); };
 window.onPlug = plugged => {
@@ -512,7 +515,11 @@ window.onBack = () => {
   return false;
 };
 
-if (MODE === 'main') initMain(); else initCharge();
+if (MODE === 'main') {
+  initMain();
+  const leave = () => { try { A.close(); } catch (e) {} };
+  sGestures({ active: () => true, back: () => { if (!window.onBack()) leave(); }, home: leave }).show(true);
+} else initCharge();
 try { A.ready(); } catch (e) {}
 </script>
 </body>

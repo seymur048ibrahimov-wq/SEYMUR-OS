@@ -65,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
+    private lateinit var own: OwnBridge
     private val iconCache = ConcurrentHashMap<String, String>()
     private var torchId: String? = null
     @Volatile private var torchOn = false
@@ -111,6 +112,8 @@ class MainActivity : Activity() {
         }
         web.addJavascriptInterface(Bridge(), "Android")
         web.addJavascriptInterface(SystemBridge(this), "Sys")
+        own = OwnBridge(this) { function, args -> js(function, args) }
+        web.addJavascriptInterface(own, "Own")
         setContentView(web)
         applyEdgeToEdge()
         hideSystemStatusBar()
@@ -135,31 +138,41 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        own.pause()
         cameraManager.unregisterTorchCallback(torchCallback)
         web.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        own.close()
         web.destroy()
         super.onDestroy()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != 8 && requestCode != 9) return
+        if (requestCode != 8 && requestCode != 9 && requestCode != OwnBridge.REQUEST) return
         // İcazə pəncərəsi əvvəl rədd edilibsə, Android onu yenidən göstərmir
-        if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED &&
+        if (grantResults.none { it == PackageManager.PERMISSION_GRANTED } &&
             permissions.isNotEmpty() && !shouldShowRequestPermissionRationale(permissions[0])
         ) {
             toast("İcazəni tətbiq məlumatı → İcazələr bölməsindən verin")
         }
-        js("onResumeApp")
+        js(if (requestCode == OwnBridge.REQUEST) "onPerms" else "onResumeApp")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == OwnBridge.DELETE && resultCode == RESULT_OK) js("onMediaChanged")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) js("goHome")
+        // Kameradakı kiçik şəkil S Phone Qalereyasını açır
+        if (intent.getStringExtra(OPEN) == "gallery") js("openOwn", "'gallery'")
     }
 
     // Əsas ekran olduğu üçün "geri" tətbiqi bağlamır
@@ -189,7 +202,7 @@ class MainActivity : Activity() {
             val density = resources.displayMetrics.density
             insetTop = (maxOf(top, cutout) / density).toInt()
             insetBottom = (maxOf(navigation, keyboard) / density).toInt()
-            js("onInsets", "$insetTop,$insetBottom")
+            js("onInsets", "$insetTop,$insetBottom,${Gestures.system(this)}")
             val rect = insets.displayCutout?.boundingRectTop
             if (rect != null && !rect.isEmpty) {
                 val box = intArrayOf(
@@ -581,6 +594,10 @@ class MainActivity : Activity() {
 
     // ---------------- İnterfeys körpüsü ----------------
 
+    companion object {
+        const val OPEN = "open"
+    }
+
     inner class Bridge {
         /** Enerji bölməsi ayrıca tətbiq kimi açılır */
         @JavascriptInterface
@@ -628,6 +645,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun insets(): String {
             val result = JSONObject().put("top", insetTop).put("bottom", insetBottom)
+                .put("gesture", Gestures.system(this@MainActivity))
             cutoutBox?.let { box -> result.put("cutout", JSONArray(box.toList())) }
             return result.toString()
         }

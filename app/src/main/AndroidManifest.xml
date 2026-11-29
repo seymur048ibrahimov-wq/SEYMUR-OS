@@ -14,6 +14,33 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- S Phone tətbiqləri: kontaktlar, zəng, qalereya, musiqi, kamera, təqvim, səsyazma, fayllar, taymer.
+         Hər icazə yalnız həmin tətbiq açılanda istifadəçidən soruşulur. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <!-- Status barda şəbəkə növü (3G, LTE, 5G) -->
     <uses-permission android:name="android.permission.READ_BASIC_PHONE_STATE" />
     <uses-permission
@@ -50,12 +77,16 @@
         <intent>
             <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
         </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAMERA" />
+        </intent>
     </queries>
 
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="false"
+        android:requestLegacyExternalStorage="true"
         android:label="S Phone OS"
         android:theme="@style/AppTheme">
 
@@ -86,6 +117,18 @@
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:taskAffinity="com.sphone.os.energy" />
+
+        <activity
+            android:name=".CameraActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="Kamera"
+            android:screenOrientation="portrait"
+            android:theme="@style/ChargeTheme" />
+
+        <receiver
+            android:name=".TimerReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".ChargeActivity"

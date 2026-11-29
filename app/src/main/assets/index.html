@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>S Phone OS</title>
+<link rel="stylesheet" href="apps.css">
 <style>
 :root{--cols:4;--isize:62px;--edge:6px;--top:0px;--bottom:0px;--status:max(var(--top),50px);--accent:#10a372;--deep:#04503a;--rgb:16,163,114;--text:#121513;--muted:rgba(42,50,46,.62);--line:rgba(20,40,30,.09);--warm:0}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -29,8 +30,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #sIcons{right:var(--edge);gap:6px}
 #sIcons svg{display:block}
 #sIcons .net{font-size:13px;font-weight:700;letter-spacing:-.1px;margin-left:-2px}
-#sIcons .bt{fill:#fff}
-#status.light #sIcons .bt{fill:#0b1a13}
+#sIcons .bt{fill:#0b0d0c}
 #island{position:fixed;z-index:36;left:50%;top:var(--islandTop,8px);width:var(--islandW,124px);height:var(--islandH,35px);transform:translateX(-50%);background:#000;color:#fff;border-radius:24px;overflow:hidden;transition:width .42s cubic-bezier(.25,1.2,.4,1),height .42s cubic-bezier(.25,1.2,.4,1),border-radius .3s}
 #island.open{width:calc(100% - 22px);height:86px;border-radius:44px}
 .mini{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;transition:opacity .2s}
@@ -59,6 +59,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ring{position:relative;width:62px;height:62px;margin:0 auto 7px}
 .ring svg{transform:rotate(-90deg)}
 .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;font-weight:600}
+.bbig{position:relative;width:38px;height:62px;margin:0 auto 7px}
+.bbig::before{content:'';position:absolute;left:12px;right:12px;top:0;height:5px;border-radius:3px 3px 0 0;background:#9aa6a0}
+.bcell{position:absolute;inset:4px 0 0;border-radius:11px;overflow:hidden;background:#1b2420;box-shadow:inset 0 0 0 2.500px #b9c3be,0 5px 10px rgba(10,30,20,.2)}
+.bcell i{position:absolute;left:4px;right:4px;bottom:4px;max-height:calc(100% - 8px);border-radius:7px;transition:height .8s}
+.bcell::after{content:'';position:absolute;left:7px;top:7px;bottom:7px;width:6px;border-radius:3px;background:rgba(255,255,255,.25)}
+.bbig b{position:absolute;left:-6px;right:-6px;top:26px;font-size:12.500px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.6)}
+.bbig.on b{top:38px}.bbig svg{position:absolute;left:50%;top:13px;width:23px;height:25px;margin-left:-11.500px;fill:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65));animation:flash 1.4s ease-in-out infinite}
+@keyframes flash{50%{transform:scale(1.18)}}
 .widget span{display:block;font-size:12px;font-weight:600}
 .widget small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;white-space:nowrap}
 .grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:calc(var(--isize) + 32px);gap:6px 4px;padding-top:8px}
@@ -97,6 +105,7 @@ h2{display:flex;align-items:center;gap:11px;font-size:13px;color:var(--accent);l
 .big{font-size:30px;font-weight:300}
 .big em{font-style:normal;font-size:14px;color:var(--muted);margin-left:6px}
 .bar{height:9px;border-radius:5px;background:rgba(20,40,30,.09);margin:12px 0 9px;overflow:hidden}
+#device .bar.bat i{background:var(--bat)}
 .bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,var(--deep),var(--accent));transition:width .6s}
 .row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
 .row:first-of-type{border-top:0}
@@ -107,8 +116,10 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 svg.i .f{fill:currentColor;fill-opacity:.28;stroke:none}
 svg.i .s{fill:currentColor;stroke:none}
 
+/* Ev xəttinin rəngi açıq olan ekrana görə dəyişir */
+body.lightbar{--barc:#fff}
 /* Tam ekran bölmələr */
-.overlay{position:fixed;inset:0;z-index:10;padding:calc(var(--status) + 4px) calc(10px + var(--edge)) calc(var(--bottom) + 10px);opacity:0;visibility:hidden;transition:opacity .25s,transform .34s cubic-bezier(.2,.85,.2,1),visibility .34s}
+.overlay{position:fixed;inset:0;z-index:10;padding:calc(var(--status) + 4px) calc(10px + var(--edge)) calc(var(--bottom) + var(--hb) + 6px);opacity:0;visibility:hidden;transition:opacity .25s,transform .34s cubic-bezier(.2,.85,.2,1),visibility .34s}
 .overlay.open{opacity:1;visibility:visible;transform:none!important}
 .head{display:flex;justify-content:space-between;align-items:center}
 .close{padding:9px 16px;border-radius:18px;color:var(--accent);font-weight:600;font-size:14px}
@@ -119,7 +130,7 @@ svg.i .s{fill:currentColor;stroke:none}
 .empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0}
 
 /* Aşağıdan açılan menyu: bir ekrana yerləşir, sürüşmür */
-#panel{--rows:6;--cell:min(calc((100vw - 56px - 2*var(--edge))/4),calc((100vh - var(--status) - var(--bottom) - 96px)/var(--rows) - 10px),92px);transform:translateY(100%);display:flex;flex-direction:column;overflow:hidden;touch-action:none;color:#fff;background:linear-gradient(172deg,var(--accent) 0%,var(--deep) 100%);padding-bottom:calc(var(--bottom) + 8px)}
+#panel{--rows:6;--cell:min(calc((100vw - 56px - 2*var(--edge))/4),calc((100vh - var(--status) - var(--bottom) - var(--hb) - 96px)/var(--rows) - 10px),92px);transform:translateY(100%);display:flex;flex-direction:column;overflow:hidden;touch-action:none;color:#fff;background:linear-gradient(172deg,var(--accent) 0%,var(--deep) 100%);padding-bottom:calc(var(--bottom) + var(--hb) + 4px)}
 #panel::before{content:'';position:absolute;left:-30vw;top:-20vw;width:120vw;height:120vw;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 64%);pointer-events:none}
 .pwrap{position:relative;margin:auto;display:grid;grid-template-columns:repeat(4,var(--cell));grid-auto-rows:var(--cell);gap:10px;justify-content:center}
 .handle{display:block;width:100%;height:26px;flex:none}
@@ -199,7 +210,6 @@ body.darkwall #dots i{background:rgba(255,255,255,.35)}
 body.darkwall #dots i.on{background:#fff}
 body.darkwall #grab{background:#fff}
 body.darkwall #status:not(.solid){color:#fff}
-body.darkwall #status:not(.solid) #sIcons .bt{fill:#0b1a13}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .set .t{flex:1;min-width:0}
 .set .t small{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
@@ -249,7 +259,7 @@ input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c53b3
 .secondary{display:block;width:100%;padding:14px;color:var(--accent);font-size:15px}
 
 /* Çox kiçik ekranlar */
-@media (max-height:600px){.clock{font-size:54px}.date{font-size:13px}.widgets{margin:8px 0 0;gap:8px}.widget{padding:7px 4px 6px;border-radius:20px}.widget .ring{width:46px;height:46px;margin-bottom:3px}.widget .ring svg{width:46px;height:46px}.widget .ring b{font-size:12px}.widget small{display:none}.grid{padding-top:4px}#searchPill{padding:6px 16px;margin-bottom:6px}}
+@media (max-height:660px){.clock{font-size:54px}.date{font-size:13px}.widgets{margin:8px 0 0;gap:8px}.widget{padding:7px 4px 6px;border-radius:20px}.widget .ring{width:46px;height:46px;margin-bottom:3px}.bbig{width:28px;height:46px;margin-bottom:3px}.bcell i{left:3px;right:3px;bottom:3px}.bbig b{font-size:10.500px;top:19px}.bbig svg{width:17px;height:19px;margin-left:-8.500px;top:9px}.bbig.on b{top:28px}.widget .ring svg{width:46px;height:46px}.widget .ring b{font-size:12px}.widget small{display:none}.grid{padding-top:4px;gap:2px 4px;grid-auto-rows:calc(var(--isize) + 22px)}#searchPill{padding:5px 16px;margin-bottom:2px}.clock{font-size:46px}.hero .round{width:40px;height:40px}.widgets{margin-top:4px}.widget{padding:5px 4px}.widget .ring,.widget .ring svg{width:40px;height:40px}.bbig{height:40px}.bbig b{top:16px}.bbig.on b{top:24px}.bbig svg{top:6px}#dots{height:14px}#dock{padding:8px;min-height:calc(var(--isize) + 16px);margin-bottom:2px}.app label{margin-top:2px}}
 
 /* Oxu rejimi (yalnız bütün ekran icazəsi olmayanda istifadə edilir) */
 #warm{position:fixed;inset:0;z-index:60;pointer-events:none;background:rgb(255,168,0);opacity:var(--warm);transition:opacity .35s}
@@ -257,6 +267,7 @@ input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c53b3
 #setup p.restricted{font-size:12.5px;margin-top:12px;opacity:.8}
 #setup>div:first-child{min-height:0;overflow-y:auto;width:100%}
 .actions{flex:none}
+@media (max-width:370px){#panel .pt[data-k]:not(.wide)>span:last-child{font-size:8.5px;letter-spacing:-.3px;padding:0}}
 @media (max-height:700px){#setup{padding-top:calc(var(--status) + 10px);padding-bottom:calc(var(--bottom) + 8px)}#setup .emblem{width:70px;height:70px;border-radius:21px;font-size:34px;margin-bottom:14px}#setup h3{font-size:24px;margin-bottom:8px}#setup p{font-size:13.5px;line-height:1.45}#setup p.restricted{font-size:11.5px;margin-top:8px}#setup .primary{padding-top:12px;padding-bottom:12px}#setup .secondary{padding-top:8px;padding-bottom:8px}}
 </style>
 </head>
@@ -284,17 +295,19 @@ input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c53b3
 <section id="panel" class="overlay"></section>
 <section id="settings" class="overlay scroll"></section>
 <section id="smart" class="overlay scroll"></section>
+<section id="own" class="overlay"></section>
 <div id="sheet"></div>
 <div id="toast" role="status"></div>
 <section id="setup"></section>
 <div id="warm"></div>
 
 <script src="icons.js"></script>
+<script src="gestures.js"></script>
 <script>
 'use strict';
 const A = window.Android;
 const Sys = window.Sys;
-const VERSION = '5.0';
+const VERSION = '6.0';
 const ENERGY = 'sphone/energy';
 const $ = (id) => document.getElementById(id);
 const MONTHS = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr'];
@@ -334,7 +347,7 @@ function bindSwatches(box, redraw) {
 }
 
 /* ---------- Seçimlər ---------- */
-const DEFAULTS = { cols: 4, size: 62, labels: true, widgets: true, style: '3d', google: false, edge: 6, wall: 0,
+const DEFAULTS = { apps: true, cols: 4, size: 62, labels: true, widgets: true, style: '3d', google: false, edge: 6, wall: 0,
   tiles: ['torch', 'dnd', 'rotate', 'ringer', 'reading', 'camera', 'calculator', 'alarm', 'energy', 'saver', 'location', 'nfc'] };
 const prefs = Object.assign({}, DEFAULTS, load('prefs', {}));
 const savePrefs = () => save('prefs', prefs);
@@ -401,9 +414,19 @@ const RULES = [
 ];
 const ruleOf = (id) => { const rule = RULES.find((r) => r[1].test(id)); return rule ? rule[0] : null; };
 const isSettings = (app) => /^com\.android\.settings\//.test(app.id.toLowerCase());
+// S Phone-un öz tətbiqləri "sphone/ad" şəklində siyahıya düşür
+const ownKey = (id) => id.startsWith('sphone/') && id !== ENERGY ? id.slice(7) : null;
+// Öz tətbiqimiz olan sistem tətbiqi əsas ekranda gizlənir, "Tətbiqlər" siyahısında isə qalır
+function replacedBy(app) {
+  const id = app.id.toLowerCase();
+  if (!prefs.apps || id.startsWith('sphone/') || !app.system || BRANDS.test(id)) return null;
+  const rule = ruleOf(id);
+  return rule && OWN_APPS[rule] ? rule : null;
+}
 function themeOf(app) {
   if (app.id === ENERGY) return 'energy';
-  if (prefs.style === 'own') return null;
+  if (ownKey(app.id)) return ownKey(app.id);
+  if (prefs.style === 'own' || replacedBy(app)) return null;
   const id = app.id.toLowerCase();
   if (prefs.google && /^com\.(google\.|android\.vending)/.test(id)) return null;
   // Google mağazası sistem tətbiqi olmasa da S Phone ikonu alır
@@ -416,6 +439,13 @@ let iconQueue = [], iconTimer = 0;
 function paintThemed(box, name) {
   box.className = 'icon'; box.style.cssText = ''; box.dataset.art = name;
   box.innerHTML = ART[name]();
+}
+function setPower() {
+  const level = Math.max(0, Math.min(100, stats.battery || 0)), charging = !!stats.charging;
+  const changed = power.level !== level || power.charging !== charging;
+  power.level = level; power.charging = charging;
+  document.documentElement.style.setProperty('--bat', batteryColor(level));
+  if (changed) document.querySelectorAll('.icon[data-art=energy]').forEach((box) => paintThemed(box, 'energy'));
 }
 // İkonun orta rəngi plitənin yan divarına verilir
 function edgeColor(img) {
@@ -452,7 +482,7 @@ function drainIcons() {
 // Telefonun "Parametrlər" ikonu S Phone ayarlarını açır; sistem ayarları onun içindədir
 function openApp(app) {
   closeAll();
-  if (app.id === ENERGY) A.openEnergy(); else if (isSettings(app)) openSettings(); else A.launch(app.id);
+  if (app.id === ENERGY) A.openEnergy(); else if (ownKey(app.id)) openOwn(ownKey(app.id)); else if (isSettings(app)) openSettings(); else A.launch(app.id);
 }
 
 function appButton(app) {
@@ -478,7 +508,7 @@ function appButton(app) {
 /* ---------- Əsas səhifələr ---------- */
 function ordered() {
   const first = front.map((id) => apps.find((a) => a.id === id)).filter(Boolean);
-  return first.concat(apps.filter((a) => !front.includes(a.id)));
+  return first.concat(apps.filter((a) => !front.includes(a.id))).filter((a) => !replacedBy(a));
 }
 
 function renderDock() {
@@ -504,8 +534,8 @@ function renderPages() {
   tick(); renderWidgets();
 
   const list = ordered().filter((a) => !dock.includes(a.id));
-  const rowHeight = prefs.size + (prefs.labels ? 32 : 14);
-  const rowsIn = (space) => Math.max(1, Math.floor((space + 6) / (rowHeight + 6)));
+  const short = innerHeight <= 660, rowHeight = prefs.size + (prefs.labels ? (short ? 22 : 32) : 14);
+  const gap = short ? 2 : 6, rowsIn = (space) => Math.max(1, Math.floor((space + gap) / (rowHeight + gap)));
   const grid = $('homeGrid');
   const homeCount = rowsIn(home.clientHeight - grid.offsetTop + home.offsetTop - 10) * prefs.cols;
   list.slice(0, homeCount).forEach((a) => grid.appendChild(appButton(a)));
@@ -562,19 +592,20 @@ function statusIcons(s) {
     const arc = (d, on) => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="2.200" stroke-linecap="round" opacity="${on ? 1 : .26}"/>`;
     out.push(`<svg width="17" height="13" viewBox="0 0 18 14">${arc('M1.500 5c4.200-4.200 10.800-4.200 15 0', s.wifiLevel >= 3)}${arc('M4.700 8.400c2.400-2.400 6.200-2.400 8.600 0', s.wifiLevel >= 2)}<circle cx="9" cy="12" r="1.700" fill="${ink}"/></svg>`);
   }
-  const level = Math.max(0, Math.min(100, s.battery || 0));
-  const color = s.charging ? '#22b763' : level <= 20 ? '#e5483d' : ink;
-  out.push(`<svg width="30" height="14" viewBox="0 0 30 14"><rect width="27" height="14" rx="4.500" fill="${ink}" opacity=".3"/><clipPath id="bat"><rect width="${27 * level / 100}" height="14"/></clipPath><rect width="27" height="14" rx="4.500" fill="${color}" clip-path="url(#bat)"/><path d="M28.200 4.500c2.200.6 2.200 4.400 0 5z" fill="${ink}" opacity=".45"/><text class="bt" x="13.500" y="10.700" text-anchor="middle" font-family="sans-serif" font-size="10.500" font-weight="700">${level}</text></svg>`);
+  const level = Math.max(0, Math.min(100, s.battery || 0)), color = batteryColor(level), w = s.charging ? 34 : 28;
+  // Rəngli batareya: şarj gedəndə faizin yanında ildırım işarəsi
+  const flash = s.charging ? `<path class="flash" d="M${w - 6.500} 1.800L${w - 11.500} 8h3.200l-1 4.600 5.300-6.600h-3.300z" fill="#0b0d0c" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/>` : '';
+  out.push(`<svg width="${w + 3}" height="14.500" viewBox="0 0 ${w + 3} 14.500" data-level="${level}"><rect x=".6" y=".6" width="${w - 1.200}" height="13.300" rx="4.500" fill="#fff" stroke="${ink}" stroke-opacity=".4" stroke-width="1.200"/><clipPath id="bat"><rect width="${Math.max(3, w * level / 100)}" height="14.500"/></clipPath><rect x="1.800" y="1.800" width="${w - 3.600}" height="10.900" rx="3.300" fill="${color}" clip-path="url(#bat)"/><path d="M${w + .6} 4.700c2.200.6 2.200 4.500 0 5.100z" fill="${ink}" opacity=".5"/><text class="bt" x="${s.charging ? (w - 10) / 2 : w / 2}" y="10.900" text-anchor="middle" font-family="sans-serif" font-size="10.300" font-weight="800">${level}</text>${flash}</svg>`);
   return out.join('');
 }
-function renderStatus() { $('sIcons').innerHTML = statusIcons(stats); }
+function renderStatus() { $('sIcons').innerHTML = statusIcons(stats); setPower(); }
 
 let islandTimer = 0;
 function renderIsland() {
-  $('isMini').innerHTML = `<i style="background:${stats.torch ? '#ffd9a0' : reading.on ? '#ff9f43' : 'transparent'}"></i><i style="background:${stats.charging ? '#30d158' : '#111a22'}"></i>`;
-  const state = stats.charging ? 'Enerji yığır' : 'Batareya';
+  $('isMini').innerHTML = `<i style="background:${stats.torch ? '#ffd9a0' : reading.on ? '#ff9f43' : 'transparent'}"></i><i style="background:${stats.charging ? batteryColor(stats.battery) : '#111a22'}"></i>`;
+  const state = stats.charging ? '⚡ Enerji yığır' : 'Batareya';
   const extra = [`${(stats.temperature || 0).toFixed(0)} °C`, reading.on ? 'Oxu rejimi' : '', stats.torch ? 'Fənər yanır' : ''].filter(Boolean).join(' · ');
-  $('isBig').innerHTML = `<span class="ib">${svg('battery')}</span><div><strong>${state}</strong><small>${extra}</small></div><b>${stats.battery || 0}%</b>`;
+  $('isBig').innerHTML = `<span class="ib" style="color:${batteryColor(stats.battery)}">${svg('battery')}</span><div><strong>${state}</strong><small>${extra}</small></div><b style="color:${batteryColor(stats.battery)}">${stats.battery || 0}%</b>`;
 }
 function showIsland() {
   renderIsland(); $('island').classList.add('open');
@@ -588,14 +619,20 @@ function updateStatus() {
   if (stats.charging && was === false) showIsland();
 }
 
+const BOLT_PATH = 'M13.6 1.600 4.300 13.1c-.4.500-.1 1.200.6 1.200h5.200l-1.1 7.400c-.1.8.9 1.200 1.4.6l9.300-11.500c.4-.5.100-1.200-.6-1.200h-5.200l1.1-7.400c.1-.8-.9-1.2-1.4-.6Z';
+// Əsas ekranın batareya vidjeti: rəngli maye, faiz və şarj işarəsi
+function batteryBig(level, charging) {
+  const [a, b] = batteryPair(level);
+  return `<div class="bbig${charging ? ' on' : ''}" data-level="${level}"><div class="bcell"><i style="height:${Math.max(6, level)}%;background:linear-gradient(180deg,${a},${b})"></i></div><b>${level}%</b>${charging ? `<svg viewBox="0 0 24 24"><path d="${BOLT_PATH}"/></svg>` : ''}</div>`;
+}
 function renderWidgets() {
   const box = $('widgets'); if (!box) return;
   const s = stats, ramUsed = s.ramTotal - s.ramFree, diskUsed = s.diskTotal - s.diskFree;
   box.innerHTML = [
-    [percent(ramUsed, s.ramTotal), 'var(--accent)', 'RAM', `${gb(s.ramFree, RAM)} GB boş`],
-    [percent(diskUsed, s.diskTotal), '#c98ba0', 'Yaddaş', `${gb(s.diskFree, DISK)} GB boş`],
-    [s.battery || 0, s.battery <= 20 && !s.charging ? '#e5483d' : '#7f8b85', 'Batareya', s.charging ? 'Enerji yığır' : `${(s.temperature || 0).toFixed(0)} °C`]
-  ].map(([v, color, name, note]) => `<button class="widget glass">${ring(v, color)}<span>${name}</span><small>${note}</small></button>`).join('');
+    [ring(percent(ramUsed, s.ramTotal), 'var(--accent)'), 'RAM', `${gb(s.ramFree, RAM)} GB boş`],
+    [ring(percent(diskUsed, s.diskTotal), '#c98ba0'), 'Yaddaş', `${gb(s.diskFree, DISK)} GB boş`],
+    [batteryBig(s.battery || 0, s.charging), 'Batareya', s.charging ? 'Enerji yığır' : s.battery <= 20 ? 'Enerji azdır' : `${(s.temperature || 0).toFixed(0)} °C`]
+  ].map(([art, name, note]) => `<button class="widget glass">${art}<span>${name}</span><small>${note}</small></button>`).join('');
   [...box.children].forEach((w, i) => w.addEventListener('click', () => { if (swiped) return; if (i === 2) A.openEnergy(); else $('pager').scrollTo({ left: 0, behavior: 'smooth' }); }));
 }
 
@@ -617,7 +654,7 @@ function renderDevice() {
     head.appendChild(el('span', '', title));
     c.appendChild(head);
     if (big) { const b = el('div', 'big', big); b.appendChild(el('em', '', note)); c.appendChild(b); }
-    if (bar !== null) { const track = el('div', 'bar'), fill = el('i'); fill.style.width = bar + '%'; track.appendChild(fill); c.appendChild(track); }
+    if (bar !== null) { const track = el('div', 'bar' + (icon === 'battery' ? ' bat' : '')), fill = el('i'); fill.style.width = bar + '%'; track.appendChild(fill); c.appendChild(track); }
     rows.forEach(([k, v]) => { const r = el('div', 'row'); r.append(el('span', '', k), el('b', '', String(v))); c.appendChild(r); });
     if (link) { const b = el('button', 'link', link[0]); b.onclick = () => link[1] === 'energy' ? A.openEnergy() : A.open(link[1]); c.appendChild(b); }
     box.appendChild(c);
@@ -649,10 +686,10 @@ const TILES = {
     refreshSys(); renderPanel();
   } },
   reading: { name: 'Oxu rejimi', icon: 'book', on: () => reading.on, run: () => { reading.on = !reading.on; applyReading(); renderPanel(); } },
-  camera: { name: 'Kamera', icon: 'camera', run: () => A.open('camera') },
-  calculator: { name: 'Kalkulyator', icon: 'calculator', run: () => Sys.panel('calculator') },
-  alarm: { name: 'Zəngli saat', icon: 'alarm', run: () => Sys.panel('alarm') },
-  energy: { label: 'Enerji', name: () => stats.battery + '%', icon: 'battery', run: () => { closeAll(); A.openEnergy(); } },
+  camera: { name: 'Kamera', icon: 'camera', run: () => prefs.apps ? openOwn('camera') : A.open('camera') },
+  calculator: { name: 'Kalkulyator', icon: 'calculator', run: () => prefs.apps ? openOwn('calculator') : Sys.panel('calculator') },
+  alarm: { name: 'Zəngli saat', icon: 'alarm', run: () => prefs.apps ? openOwn('clock', 'alarm') : Sys.panel('alarm') },
+  energy: { label: 'Enerji', name: () => (stats.charging ? '⚡ ' : '') + stats.battery + '%', icon: 'battery', color: () => stats.battery >= 80 ? 'batHigh' : stats.battery > 20 ? 'batMid' : 'batLow', run: () => { closeAll(); A.openEnergy(); } },
   saver: { name: 'Qənaət', icon: 'leaf', on: () => sys.powerSave, run: () => Sys.panel('batterysaver') },
   location: { name: 'Məkan', icon: 'location', on: () => sys.location, run: () => A.open('location') },
   nfc: { name: 'NFC', icon: 'nfc', on: () => sys.nfc === 'on', run: () => Sys.panel('nfc') },
@@ -668,7 +705,7 @@ function renderPanel() {
   const tiles = prefs.tiles.filter((k) => TILES[k]);
   const tile = (k) => {
     const t = TILES[k], on = !!(t.on && t.on()), icon = val(t.icon);
-    return `<button class="pt${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}" aria-label="${val(t.name)}">${chip3d(icon, '', icon, true)}<span>${val(t.name)}</span></button>`;
+    return `<button class="pt${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}" aria-label="${val(t.name)}">${chip3d(icon, '', t.color ? t.color() : icon, true)}<span>${val(t.name)}</span></button>`;
   };
   const slider = (k, icon, label, v, text) => `<div class="pt vs${v > 86 ? ' high' : ''}" data-slider="${k}" role="slider" tabindex="0" aria-label="${label}" aria-valuenow="${v}"><div class="fill" style="height:${v}%"></div><span class="vt">${text}</span>${chip3d(icon, 'vi', icon, true)}</div>`;
   const media = [['prev', 'Əvvəlki'], [sys.playing ? 'pause' : 'play', sys.playing ? 'Dayandır' : 'Oxut'], ['next', 'Növbəti']];
@@ -798,7 +835,7 @@ function openSheet(app) {
   if (dock.includes(app.id)) item('minus', 'Dokdan çıxar', () => { dock = dock.filter((i) => i !== app.id); changed(); });
   else if (dock.filter((i) => apps.some((a) => a.id === i)).length < 4) item('plus', 'Doka əlavə et', () => { dock = dock.filter((i) => apps.some((a) => a.id === i)).concat(app.id); changed(); });
   item('front', 'Əvvələ gətir', () => { front = [app.id].concat(front.filter((i) => i !== app.id)); changed(); });
-  if (app.id !== ENERGY) item('info', 'Tətbiq məlumatı və silmə', () => A.appInfo(app.id));
+  if (!app.id.startsWith('sphone/')) item('info', 'Tətbiq məlumatı və silmə', () => A.appInfo(app.id));
   sheetDown = null;
   sheet.classList.add('open');
 }
@@ -817,14 +854,15 @@ function closeAll() {
   closeSheet(); $('search').blur();
   document.querySelectorAll('.overlay').forEach((o) => o.classList.remove('open'));
   $('status').classList.remove('light', 'solid'); $('island').classList.remove('open');
+  if (cur) { ownLeave(); cur = null; $('own').textContent = ''; }
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeAll(); });
 
 /* ---------- Jestlər: aşağıdan yuxarı menyu, yuxarıdan aşağı axtarış ---------- */
 let start = null, swiped = false;
-document.addEventListener('touchstart', (e) => { swiped = false; start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, target: e.target } : null; }, { passive: true });
+window.addEventListener('touchstart', (e) => { swiped = false; start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, target: e.target } : null; }, { passive: true });
 document.addEventListener('touchend', (e) => {
-  if (!start || isOpen('setup') || isOpen('sheet') || isOpen('settings') || isOpen('smart') || start.target.closest('[data-slider]')) return;
+  if (!start || isOpen('setup') || isOpen('sheet') || isOpen('settings') || isOpen('smart') || isOpen('own') || start.target.closest('[data-slider],#homebar')) return;
   const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
   if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx) * 1.4) return;
   swiped = true;
@@ -848,7 +886,7 @@ function renderSetup() {
     allowed
       ? ['Şarj ekranı', 'İcazələr verilib. Telefonu şarja qoşanda batareya ekranı açılacaq.', 'Davam et', null]
       : ['Şarj ekranı', `Şarja qoşanda batareya ekranının açılması üçün iki icazə lazımdır.\n${mark(overlay)} Digər tətbiqlərin üstündə göstər\n${mark(notify)} Bildirişlər`, 'İcazə ver', 'Tətbiq məlumatı'],
-    ['Son addım', 'Aşağıdan yuxarı sürüşdürün — menyu. Aşağı sürüşdürün — axtarış. “Enerji” ikonu batareya və şarj ayarlarını açır.', 'S Phone OS-a keç', null]
+    ['Son addım', 'Aşağıdan yuxarı sürüşdürün — menyu. Aşağı sürüşdürün — axtarış. Çıxmaq üçün aşağıdakı xətti yuxarı çəkin, geri qayıtmaq üçün ekranın kənarından sürüşdürün.', 'S Phone OS-a keç', null]
   ];
   const [title, text, main, second] = steps[setupStep];
   box.innerHTML = `<div><div class="emblem gi" style="${tone(TINT.home)}"><span>S</span></div><h3>${title}</h3><p>${text}</p>${setupStep === 2 && !overlay && A.sdk() >= 33 ? `<p class="restricted">${RESTRICTED}</p>` : ''}</div>
@@ -870,22 +908,26 @@ function refreshStats() { stats = JSON.parse(A.stats()); renderStatus(); renderI
 function refreshApps() {
   const raw = A.apps();
   if (raw === appsKey) return false;
-  appsKey = raw; apps = JSON.parse(raw).concat({ id: ENERGY, name: 'Enerji', system: false }); iconCache.clear();
+  appsKey = raw; iconCache.clear();
+  const own = prefs.apps ? Object.entries(OWN_APPS).map(([key, name]) => ({ id: 'sphone/' + key, name, system: false })) : [];
+  apps = own.concat(JSON.parse(raw), { id: ENERGY, name: 'Enerji', system: false });
   return true;
 }
 function defaultDock() {
   const picked = [];
-  JSON.parse(A.defaults()).forEach((pkg) => { const a = apps.find((x) => x.id.startsWith(pkg + '/')); if (a && !picked.includes(a.id)) picked.push(a.id); });
-  apps.forEach((a) => { if (picked.length < 4 && !picked.includes(a.id)) picked.push(a.id); });
+  const add = (a) => { if (!a) return; const rule = replacedBy(a), id = rule ? 'sphone/' + rule : a.id; if (!picked.includes(id)) picked.push(id); };
+  JSON.parse(A.defaults()).forEach((pkg) => add(apps.find((x) => x.id.startsWith(pkg + '/'))));
+  ordered().forEach((a) => { if (picked.length < 4) add(a); });
   return picked.slice(0, 4);
 }
 function update() { refreshStats(); renderWidgets(); const d = $('device'), top = d ? d.scrollTop : 0; renderDevice(); if (d) d.scrollTop = top; }
 
-window.onInsets = (top, bottom) => {
+window.onInsets = (top, bottom, gesture) => {
   const root = document.documentElement.style;
   root.setProperty('--top', top + 'px'); root.setProperty('--bottom', bottom + 'px');
-  // Telefonun öz naviqasiya zolağı varsa, ikinci zolaq göstərilmir
-  $('grab').style.display = bottom > 0 ? 'none' : '';
+  document.body.classList.toggle('sysgesture', !!gesture);
+  // Telefonun öz jest zolağı varsa, ikinci zolaq göstərilmir
+  $('grab').style.display = gesture ? 'none' : '';
 };
 // Kəsim kameranın ətrafına yerləşdirilir (ölçülər dp ilə)
 window.onCutout = (centre, bottom, width, height) => {
@@ -903,6 +945,7 @@ window.onResumeApp = () => {
   const dayChanged = shownDay !== new Date().getDate(); shownDay = new Date().getDate();
   if (refreshApps() || dayChanged) { renderDock(); renderPages(); } else update();
   refreshOpen();
+  ownRefresh();
   if (isOpen('smart')) renderSmart();
   if (isOpen('setup')) { if (setupStep === 1 && stats.isHome) setupStep = 2; renderSetup(); }
 };
@@ -912,26 +955,43 @@ function refreshOpen() {
   const typing = document.activeElement && document.activeElement.matches('#settings input.find');
   if (isOpen('settings') && !typing) redraw();
 }
-window.onFocusBack = () => { if (!apps.length) return; refreshStats(); refreshOpen(); };
+window.onFocusBack = () => { if (!apps.length) return; refreshStats(); refreshOpen(); ownRefresh(); };
 window.onTorch = (on) => { stats.torch = on; renderIsland(); if (isOpen('panel')) renderPanel(); };
 window.goHome = () => { closeAll(); $('pager').scrollTo({ left: $('pager').clientWidth, behavior: 'smooth' }); };
 window.onBack = () => {
   if (isOpen('setup')) { if (setupStep > 0) { setupStep--; renderSetup(); } return; }
   if (isOpen('sheet')) { closeSheet(); return; }
+  if (isOpen('own')) { if (!ownBack()) closeAll(); return; }
   if (isOpen('smart')) { $('smart').classList.remove('open'); redraw(); return; }
   if (isOpen('settings') && goBack()) return;
   if (isOpen('panel') || isOpen('library') || isOpen('settings')) { closeAll(); return; }
   window.goHome();
 };
 
-function start5() {
+// Ev xətti yalnız açıq bölmə olanda görünür; əsas ekranda aşağıdakı xətt menyunu açır
+function setupGestures() {
+  const opened = () => !isOpen('setup') && [...document.querySelectorAll('.overlay,#sheet')].some((o) => o.classList.contains('open'));
+  const bar = sGestures({ active: opened, back: () => window.onBack(), home: () => { A.haptic(); window.goHome(); }, used: () => { swiped = true; } });
+  const dark = { panel: true, music: true, clock: true, calculator: true, recorder: true, compass: true };
+  const sync = () => {
+    bar.show(opened());
+    document.body.classList.toggle('lightbar', isOpen('panel') && !isOpen('settings') && !isOpen('own') || isOpen('own') && (!!dark[$('own').dataset.app] || $('own').dataset.page === 'viewer'));
+    // Tam qara şəkil baxışında status bar da ağ olur
+    if (isOpen('own')) $('status').classList.toggle('light', !!dark[$('own').dataset.app] || $('own').dataset.page === 'viewer');
+  };
+  const watch = new MutationObserver(sync);
+  document.querySelectorAll('.overlay,#sheet').forEach((o) => watch.observe(o, { attributes: true, attributeFilter: ['class', 'data-page'] }));
+  sync();
+}
+function boot() {
   $('searchPill').innerHTML = svg('search') + '<span>Axtar</span>';
   applyAccent(); A.setAccent(accent.a, accent.d); applyPrefs(); refreshSys();
-  const insets = JSON.parse(A.insets()); window.onInsets(insets.top, insets.bottom);
+  const insets = JSON.parse(A.insets()); window.onInsets(insets.top, insets.bottom, insets.gesture);
+  setupGestures();
   if (insets.cutout) window.onCutout(...insets.cutout);
   refreshStats(); refreshApps(); applyReading();
   dock = load('dock', null) || defaultDock();
-  front = load('front', [ENERGY]);
+  front = load('front', DEFAULT_FRONT());
   save('dock', dock);
   renderDock(); renderPages();
   $('pager').scrollLeft = $('pager').clientWidth; markDot();
@@ -954,6 +1014,7 @@ function start5() {
 }
 </script>
 <script src="settings.js"></script>
-<script>start5();</script>
+<script src="apps.js"></script>
+<script>boot();</script>
 </body>
 </html>

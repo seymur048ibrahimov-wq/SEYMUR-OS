@@ -192,6 +192,7 @@ PAGES.screen = { title: 'Ekran və parlaqlıq', icon: 'display', render(box) {
   const edge = group(box, 'Əyri ekran', []);
   edge.appendChild(slider('edge', 'Kənardan boşluq', prefs.edge, (v) => { prefs.edge = v; savePrefs(); applyPrefs(); }, { max: 24, unit: ' dp' }));
   note(box, 'Kənarları əyilən ekranda ikonlar və düymələr əyriliyə düşməsin deyə boşluğu artırın.');
+  group(box, 'Jestlər', [link('Telefonun hər yerində jestlər', 'gestures', { note: 'Android-in tam ekran jestlərini seçin: digər tətbiqlərdən də aşağıdan sürüşdürüb çıxacaqsınız' })]);
   group(box, '', [nav('Oxu rejimi', 'reading', { value: reading.on ? 'Açıq' : 'Bağlı' }), link('Yeniləmə tezliyi və digər ekran ayarları', 'textsize')]);
 } };
 
@@ -199,6 +200,7 @@ PAGES.home = { title: 'Əsas ekran və ikonlar', icon: 'grid', render(box) {
   const preview = el('div', 'preview');
   apps.filter((a) => a.id !== ENERGY).slice(0, 3).concat(apps.filter((a) => a.id === ENERGY)).forEach((a) => { const i = el('div', 'icon'); setIcon(i, a); preview.appendChild(i); });
   box.appendChild(preview);
+  group(box, '', [flip('S Phone-un öz tətbiqləri', prefs.apps, setOwnApps, { note: 'Telefon, Kamera, Qalereya, Musiqi və s. Telefonun əvvəlki tətbiqləri “Tətbiqlər” siyahısında qalır' })]);
   box.appendChild(el('div', 'caption', 'İkon üslubu'));
   box.appendChild(segments([['3d', 'S Phone 3D'], ['own', 'Tətbiqin öz ikonu']], prefs.style, (v) => change('style', v)));
   group(box, '', [flip('Google ikonları dəyişməsin', prefs.google, (v) => change('google', v), { note: 'Google lisenziyalı telefonlarda Play Store və digər Google ikonları orijinal qalmalıdır' })]);
@@ -209,10 +211,16 @@ PAGES.home = { title: 'Əsas ekran və ikonlar', icon: 'grid', render(box) {
   group(box, '', [flip('İkonların adı görünsün', prefs.labels, (v) => change('labels', v)), flip('RAM, yaddaş və batareya vidjetləri', prefs.widgets, (v) => change('widgets', v))]);
   group(box, '', [
     setRow({ title: 'Əsas ekran tətbiqi', value: stats.isHome ? 'S Phone OS' : 'Seçin', run: () => stats.isHome ? A.open('home') : A.requestHome() }),
-    setRow({ title: 'Dok və sıralamanı ilkin vəziyyətə qaytar', chevron: false, run: () => { A.haptic(); dock = defaultDock(); front = [ENERGY]; save('dock', dock); save('front', front); renderDock(); renderPages(); toast('Əsas ekran ilkin vəziyyətə qaytarıldı'); } })
+    setRow({ title: 'Dok və sıralamanı ilkin vəziyyətə qaytar', chevron: false, run: () => { A.haptic(); front = DEFAULT_FRONT(); dock = defaultDock(); save('dock', dock); save('front', front); renderDock(); renderPages(); toast('Əsas ekran ilkin vəziyyətə qaytarıldı'); } })
   ]);
   note(box, 'Tətbiqi doka əlavə etmək və ya əvvələ gətirmək üçün ikonunu basıb saxlayın.');
 } };
+const DEFAULT_FRONT = () => ['gallery', 'music', 'contacts', 'clock', 'calendar', 'calculator', 'notes', 'files'].map((k) => 'sphone/' + k).concat(ENERGY);
+function setOwnApps(on) {
+  prefs.apps = on; savePrefs(); appsKey = ''; refreshApps();
+  front = DEFAULT_FRONT(); dock = []; dock = defaultDock(); save('dock', dock); save('front', front);
+  renderDock(); renderPages(); redraw(false);
+}
 function change(key, value) { prefs[key] = value; savePrefs(); applyPrefs(); renderDock(); renderPages(); redraw(false); }
 
 PAGES.wall = { title: 'Divar kağızı və rəng', icon: 'image', render(box) {
@@ -263,7 +271,7 @@ PAGES.reading = { title: 'Oxu rejimi', icon: 'book', render(box) {
 PAGES.battery = { title: 'Batareya', icon: 'battery', render(box) {
   const s = stats;
   const head = el('div', 'group score');
-  head.innerHTML = ring(s.battery || 0, s.battery <= 20 && !s.charging ? '#e5483d' : '#1faa6a', 150) + `<strong>${s.charging ? 'Enerji yığır' : 'Batareya ilə işləyir'}</strong>`;
+  head.innerHTML = ring(s.battery || 0, batteryColor(s.battery || 0), 150) + `<strong>${s.charging ? '⚡ Enerji yığır' : 'Batareya ilə işləyir'}</strong>`;
   box.appendChild(head);
   group(box, '', [
     info('Temperatur', `${(s.temperature || 0).toFixed(1)} °C`), info('Gərginlik', `${((s.voltage || 0) / 1000).toFixed(2)} V`),
@@ -297,7 +305,7 @@ PAGES.storage = { title: 'Yaddaş', icon: 'disk', render(box) {
 
 PAGES.apps = { title: 'Tətbiqlər', icon: 'apps', render(box) {
   group(box, '', [link('Standart tətbiqlər', 'defaultApps'), link('Sistem tətbiqləri daxil bütün siyahı', 'allApps')]);
-  group(box, 'Tətbiqin icazələri, yaddaşı və silinməsi', apps.filter((a) => a.id !== ENERGY).map((a) => {
+  group(box, 'Tətbiqin icazələri, yaddaşı və silinməsi', apps.filter((a) => !a.id.startsWith('sphone/')).map((a) => {
     const row = setRow({ title: a.name, out: true, run: () => A.appInfo(a.id) });
     const holder = el('div', 'chip appchip'), icon = el('div', 'icon'); holder.appendChild(icon); row.prepend(holder); setIcon(icon, a);
     return row;
@@ -343,7 +351,7 @@ const INDEX = [
   ['Mobil şəbəkə|operator sim data rouminq lte 5g', 'mobile'], ['NFC|ödəniş', 'nfc'], ['Bildirişlər', 'notify'],
   ['Səs səviyyəsi|zəng musiqi zəngli saat melodiya', 'sound'], ['Vibrasiya|səssiz', 'sound'], ['Narahat etməyin|fokus', 'focus'],
   ['Dil|klaviatura tarix vaxt saat əlçatanlıq mətn ölçüsü', 'general'], ['Sistem yeniləməsi|sıfırlama ehtiyat tərtibatçı', 'general'],
-  ['Parlaqlıq|ekran sönmə fırlanma əyri kənar', 'screen'], ['İkonlar|əsas ekran sütun vidjet dok play google', 'home'],
+  ['Parlaqlıq|ekran sönmə fırlanma əyri kənar', 'screen'], ['Jestlər|çıxış xətt geri sürüşdürmə naviqasiya', 'screen'], ['İkonlar|əsas ekran sütun vidjet dok play google', 'home'],
   ['Divar kağızı|rəng kilid ekranı mövzu', 'wall'], ['Menyu düymələri|idarə mərkəzi', 'menu'], ['Oxu rejimi|sarı göz gecə', 'reading'],
   ['Batareya|enerji şarj temperatur qənaət', 'battery'], ['Yaddaş|ram boş yer', 'storage'], ['Tətbiqlər|silmək icazə standart', 'apps'],
   ['Məxfilik|təhlükəsizlik ekran kilidi barmaq izi', 'privacy'], ['Məkan|gps', 'location'], ['Telefon haqqında|model android prosessor ad', 'about']
