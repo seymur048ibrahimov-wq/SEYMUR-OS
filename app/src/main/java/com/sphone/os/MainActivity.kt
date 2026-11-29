@@ -110,6 +110,7 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "Android")
+        web.addJavascriptInterface(SystemBridge(this), "Sys")
         setContentView(web)
         applyEdgeToEdge()
         hideSystemStatusBar()
@@ -118,7 +119,11 @@ class MainActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemStatusBar()
+        if (hasFocus) {
+            hideSystemStatusBar()
+            // Sistem pəncərəsi bağlananda menyu və ayarlar təzə dəyərləri göstərir
+            js("onFocusBack")
+        }
     }
 
     override fun onResume() {

@@ -11,8 +11,8 @@ android {
         applicationId = "com.sphone.os"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "4.0"
+        versionCode = 9
+        versionName = "5.0"
     }
 
     buildTypes {

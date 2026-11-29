@@ -27,8 +27,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk SPhoneOS.apk
-          gh release create "v4.0-build${{ github.run_number }}" SPhoneOS.apk \
+          gh release create "v5.0-build${{ github.run_number }}" SPhoneOS.apk \
             --target "${{ github.sha }}" \
-            --title "S Phone OS 4.0 (qurma ${{ github.run_number }})" \
+            --title "S Phone OS 5.0 (qurma ${{ github.run_number }})" \
             --notes "SPhoneOS.apk faylını telefona yükləyib quraşdırın." \
             --latest
