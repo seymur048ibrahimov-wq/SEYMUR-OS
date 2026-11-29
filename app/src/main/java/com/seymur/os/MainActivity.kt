@@ -2,8 +2,10 @@ package com.seymur.os
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AppOpsManager
 import android.app.role.RoleManager
 import android.app.usage.StorageStatsManager
+import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -26,6 +28,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.os.storage.StorageManager
@@ -64,6 +67,8 @@ class MainActivity : Activity() {
     @Volatile private var torchOn = false
     @Volatile private var insetTop = 0
     @Volatile private var insetBottom = 0
+    /** Kamera kəsimi (dp): mərkəz x, alt kənar, en, hündürlük */
+    @Volatile private var cutoutBox: IntArray? = null
 
     private val cameraManager by lazy { getSystemService(Context.CAMERA_SERVICE) as CameraManager }
     private val audio by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -82,7 +87,7 @@ class MainActivity : Activity() {
         torchId = findTorch()
 
         web = WebView(this)
-        web.setBackgroundColor(Color.rgb(16, 17, 16))
+        web.setBackgroundColor(Color.rgb(246, 247, 246))
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowContentAccess = false
@@ -163,6 +168,15 @@ class MainActivity : Activity() {
             insetTop = (maxOf(top, cutout) / density).toInt()
             insetBottom = (maxOf(navigation, keyboard) / density).toInt()
             js("onInsets", "$insetTop,$insetBottom")
+            val rect = insets.displayCutout?.boundingRectTop
+            if (rect != null && !rect.isEmpty) {
+                val box = intArrayOf(
+                    (rect.exactCenterX() / density).toInt(), (rect.bottom / density).toInt(),
+                    (rect.width() / density).toInt(), (rect.height() / density).toInt()
+                )
+                cutoutBox = box
+                js("onCutout", box.joinToString(","))
+            }
             WindowInsets.CONSUMED
         }
     }
@@ -388,6 +402,10 @@ class MainActivity : Activity() {
             "about" -> Settings.ACTION_DEVICE_INFO_SETTINGS
             "home" -> Settings.ACTION_HOME_SETTINGS
             "camera" -> MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA
+            "appinfo" -> {
+                start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                return
+            }
             else -> Settings.ACTION_SETTINGS
         }
         start(Intent(action))
@@ -455,11 +473,97 @@ class MainActivity : Activity() {
         openTarget("home")
     }
 
+    // ---------------- Ağıllı Köməkçi: istifadə olunmayan tətbiqlər ----------------
+
+    private fun hasUsageAccess(): Boolean {
+        val ops = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        @Suppress("DEPRECATION")
+        val mode = if (Build.VERSION.SDK_INT >= 29) {
+            ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+        } else {
+            ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), packageName)
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    /** İstifadəçinin quraşdırdığı və 30 gündür açılmayan tətbiqlər */
+    private fun unusedApps(): JSONArray {
+        val result = JSONArray()
+        if (!hasUsageAccess()) return result
+        val day = 24L * 60 * 60 * 1000
+        val now = System.currentTimeMillis()
+        val usage = (getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager)
+            .queryAndAggregateUsageStats(now - 365 * day, now)
+        val storage = getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        packageManager.queryIntentActivities(intent, 0)
+            .distinctBy { it.activityInfo.packageName }
+            .forEach { entry ->
+                val name = entry.activityInfo.packageName
+                val system = entry.activityInfo.applicationInfo.flags and
+                    (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                if (system || name == packageName) return@forEach
+                try {
+                    val installed = packageManager.getPackageInfo(name, 0).firstInstallTime
+                    val last = usage[name]?.lastTimeUsed ?: 0L
+                    if (now - installed < 30 * day || now - last < 30 * day) return@forEach
+                    val size = try {
+                        val stats = storage.queryStatsForPackage(StorageManager.UUID_DEFAULT, name, Process.myUserHandle())
+                        stats.appBytes + stats.dataBytes
+                    } catch (e: Exception) {
+                        -1L
+                    }
+                    result.put(
+                        JSONObject()
+                            .put("id", ComponentName(name, entry.activityInfo.name).flattenToString())
+                            .put("name", entry.loadLabel(packageManager).toString())
+                            .put("days", if (last >= installed) (now - last) / day else -1L)
+                            .put("size", size)
+                    )
+                } catch (e: Exception) {
+                    // Tətbiq bu arada silinibsə, siyahıya düşmür
+                }
+            }
+        return result
+    }
+
     // ---------------- İnterfeys körpüsü ----------------
 
     inner class Bridge {
         @JavascriptInterface
-        fun insets(): String = JSONObject().put("top", insetTop).put("bottom", insetBottom).toString()
+        fun insets(): String {
+            val result = JSONObject().put("top", insetTop).put("bottom", insetBottom)
+            cutoutBox?.let { box -> result.put("cutout", JSONArray(box.toList())) }
+            return result.toString()
+        }
+
+        /** Oxu rejimi. Cavab true olarsa filtr bütün ekrana tətbiq edilib */
+        @JavascriptInterface
+        fun setReading(on: Boolean, percent: Int): Boolean {
+            runOnUiThread { ReadingFilter.apply(this@MainActivity, on, percent) }
+            return on && Settings.canDrawOverlays(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun canOverlay(): Boolean = Settings.canDrawOverlays(this@MainActivity)
+
+        @JavascriptInterface
+        fun requestOverlay() {
+            runOnUiThread {
+                start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
+            }
+        }
+
+        @JavascriptInterface
+        fun usageAccess(): Boolean = hasUsageAccess()
+
+        @JavascriptInterface
+        fun requestUsage() {
+            runOnUiThread { start(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+        }
+
+        @JavascriptInterface
+        fun unused(): String = unusedApps().toString()
 
         @JavascriptInterface
         fun stats(): String = collectStats().toString()

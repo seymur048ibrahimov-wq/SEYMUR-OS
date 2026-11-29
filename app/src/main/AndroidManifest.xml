@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Oxu rejimi bütün ekranda işləsin (istifadəçi ayarlardan icazə verir) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Ağıllı Köməkçi: istifadə olunmayan tətbiqlər (istifadəçi ayarlardan icazə verir) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-feature
         android:name="android.hardware.camera.flash"
         android:required="false" />
