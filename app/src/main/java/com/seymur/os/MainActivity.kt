@@ -82,7 +82,7 @@ class MainActivity : Activity() {
         torchId = findTorch()
 
         web = WebView(this)
-        web.setBackgroundColor(Color.rgb(7, 8, 13))
+        web.setBackgroundColor(Color.rgb(16, 17, 16))
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowContentAccess = false
@@ -337,7 +337,7 @@ class MainActivity : Activity() {
                     it.draw(canvas)
                 }
             } else {
-                canvas.drawColor(Color.rgb(244, 244, 247))
+                canvas.drawColor(Color.rgb(242, 242, 238))
                 val pad = size / 10
                 icon.setBounds(pad, pad, size - pad, size - pad)
                 icon.draw(canvas)
