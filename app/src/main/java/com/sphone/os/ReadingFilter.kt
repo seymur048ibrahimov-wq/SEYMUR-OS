@@ -1,4 +1,4 @@
-package com.seymur.os
+package com.sphone.os
 
 import android.content.Context
 import android.graphics.Color

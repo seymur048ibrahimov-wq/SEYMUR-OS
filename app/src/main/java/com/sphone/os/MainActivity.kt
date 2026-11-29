@@ -1,9 +1,10 @@
-package com.seymur.os
+package com.sphone.os
 
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AppOpsManager
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.app.usage.StorageStatsManager
 import android.app.usage.UsageStatsManager
@@ -57,7 +58,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Seymur OS - əsas ekran (launcher). İnterfeys assets/index.html faylındadır,
+ * S Phone OS - əsas ekran (launcher). İnterfeys assets/index.html faylındadır,
  * bu sinif ona telefonun real məlumatlarını və əməliyyatlarını verir.
  * WebView yalnız tətbiqin daxili səhifəsini açır; internet icazəsi yoxdur.
  */
@@ -87,6 +88,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         torchId = findTorch()
+        Notify.channels(this)
 
         web = WebView(this)
         web.setBackgroundColor(Color.rgb(246, 247, 246))
@@ -122,6 +124,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        ChargeService.start(this)
         cameraManager.registerTorchCallback(torchCallback, null)
         js("onResumeApp")
     }
@@ -139,7 +142,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != 8) return
+        if (requestCode != 8 && requestCode != 9) return
         // İcazə pəncərəsi əvvəl rədd edilibsə, Android onu yenidən göstərmir
         if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED &&
             permissions.isNotEmpty() && !shouldShowRequestPermissionRationale(permissions[0])
@@ -574,6 +577,49 @@ class MainActivity : Activity() {
     // ---------------- İnterfeys körpüsü ----------------
 
     inner class Bridge {
+        /** Enerji bölməsi ayrıca tətbiq kimi açılır */
+        @JavascriptInterface
+        fun openEnergy() {
+            runOnUiThread {
+                start(Intent(this@MainActivity, EnergyActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+
+        @JavascriptInterface
+        fun previewCharge() {
+            runOnUiThread { start(ChargeActivity.intent(this@MainActivity, true)) }
+        }
+
+        /** Menyu rəngi Enerji bölməsində və şarj ekranında da işlənir */
+        @JavascriptInterface
+        fun setAccent(accent: String, deep: String) {
+            val color = Regex("#[0-9a-fA-F]{6}")
+            if (color.matches(accent) && color.matches(deep)) {
+                Prefs.set(this@MainActivity, "accent", accent)
+                Prefs.set(this@MainActivity, "deep", deep)
+            }
+        }
+
+        @JavascriptInterface
+        fun notificationsAllowed(): Boolean =
+            getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+        @JavascriptInterface
+        fun requestNotifications() {
+            runOnUiThread {
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
+                else start(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun sdk(): Int = Build.VERSION.SDK_INT
+
         @JavascriptInterface
         fun insets(): String {
             val result = JSONObject().put("top", insetTop).put("bottom", insetBottom)

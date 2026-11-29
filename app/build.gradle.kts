@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.seymur.os"
-    compileSdk = 35
+    namespace = "com.sphone.os"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.seymur.os"
+        applicationId = "com.sphone.os"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 7
-        versionName = "3.1"
+        targetSdk = 36
+        versionCode = 8
+        versionName = "4.0"
     }
 
     buildTypes {

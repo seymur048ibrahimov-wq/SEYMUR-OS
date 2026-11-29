@@ -1,2 +1,2 @@
-# Qoyulmalıdır: SeymurOS/app/proguard-rules.pro
+# Qoyulmalıdır: SPhoneOS/app/proguard-rules.pro
 # Hələlik xüsusi qaydaya ehtiyac yoxdur.

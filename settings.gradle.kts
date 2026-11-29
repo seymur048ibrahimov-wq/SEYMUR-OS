@@ -1,4 +1,4 @@
-// Qoyulmalıdır: SeymurOS/settings.gradle.kts
+// Qoyulmalıdır: SPhoneOS/settings.gradle.kts
 pluginManagement {
     repositories {
         google()
@@ -13,5 +13,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "SeymurOS"
+rootProject.name = "SPhoneOS"
 include(":app")

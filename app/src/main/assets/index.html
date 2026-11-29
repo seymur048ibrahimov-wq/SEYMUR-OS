@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Seymur OS</title>
+<title>S Phone OS</title>
 <style>
 :root{--top:0px;--bottom:0px;--status:max(var(--top),50px);--accent:#10a372;--deep:#04503a;--rgb:16,163,114;--text:#121513;--muted:rgba(42,50,46,.62);--line:rgba(20,40,30,.09);--warm:0}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
@@ -202,6 +202,11 @@ input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c53b3
 
 /* Oxu rejimi (yalnız bütün ekran icazəsi olmayanda istifadə edilir) */
 #warm{position:fixed;inset:0;z-index:60;pointer-events:none;background:rgb(255,168,0);opacity:var(--warm);transition:opacity .35s}
+#setup p{white-space:pre-line}
+#setup p.restricted{font-size:12.5px;margin-top:12px;opacity:.8}
+#setup>div:first-child{min-height:0;overflow-y:auto;width:100%}
+.actions{flex:none}
+@media (max-height:700px){#setup{padding-top:calc(var(--status) + 10px);padding-bottom:calc(var(--bottom) + 8px)}#setup .emblem{width:70px;height:70px;border-radius:21px;font-size:34px;margin-bottom:14px}#setup h3{font-size:24px;margin-bottom:8px}#setup p{font-size:13.5px;line-height:1.45}#setup p.restricted{font-size:11.5px;margin-top:8px}#setup .primary{padding-top:12px;padding-bottom:12px}#setup .secondary{padding-top:8px;padding-bottom:8px}}
 </style>
 </head>
 <body>
@@ -238,7 +243,8 @@ input.hue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#c53b3
 <script>
 'use strict';
 const A = window.Android;
-const VERSION = '3.1';
+const VERSION = '4.0';
+const ENERGY = 'sphone/energy';
 const $ = (id) => document.getElementById(id);
 const MONTHS = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avqust','sentyabr','oktyabr','noyabr','dekabr'];
 const DAYS = ['Bazar','Bazar ertəsi','Çərşənbə axşamı','Çərşənbə','Cümə axşamı','Cümə','Şənbə'];
@@ -306,7 +312,7 @@ function applyAccent() {
   root.setProperty('--accent', accent.a); root.setProperty('--deep', accent.d);
   root.setProperty('--rgb', [1, 3, 5].map((i) => parseInt(accent.a.slice(i, i + 2), 16)).join(','));
 }
-function setAccent(a, d, hue) { accent = { a, d, hue: hue === undefined ? accent.hue : hue }; save('accent', accent); applyAccent(); }
+function setAccent(a, d, hue) { accent = { a, d, hue: hue === undefined ? accent.hue : hue }; save('accent', accent); applyAccent(); A.setAccent(a, d); }
 const swatches = () => `<div class="swatches">${COLORS.map(([n, a, d], i) => `<button class="sw${accent.a === a ? ' sel' : ''}" data-color="${i}" aria-label="${n}" style="background:linear-gradient(150deg,${a},${d})"></button>`).join('')}</div>`;
 function bindSwatches(box, redraw) {
   box.querySelectorAll('[data-color]').forEach((b) => b.onclick = () => { const c = COLORS[+b.dataset.color]; A.haptic(); setAccent(c[1], c[2]); redraw(); });
@@ -345,6 +351,7 @@ const THEME = {
   weather: ['#86c9bd', '#4a9187', `<circle cx="39" cy="21" r="12" fill="url(#gorb)"/><path fill="#fff" fill-opacity=".8" stroke="#fff" stroke-width="1.100" d="M18 47a10 10 0 0 1-1.500-19.800A13 13 0 0 1 41 30.500 8.300 8.300 0 0 1 40 47z"/>`],
   video: ['#d19292', '#9a5555', `<rect ${F} x="8" y="13" width="44" height="34" rx="13"/><path ${S} d="M24 21.500c0-2.300 1.800-3.200 3.600-2.100l13.600 8.500c1.800 1.200 1.800 3 0 4.200l-13.600 8.500c-1.800 1.100-3.6.2-3.600-2.100z"/>`],
   recorder: ['#b59ab8', '#7d5f82', `<path stroke="#fff" stroke-opacity=".45" stroke-width="3.400" stroke-linecap="round" d="M9 25v8M15 20v18M45 20v18M51 25v8"/><rect ${S} x="23" y="9" width="14" height="28" rx="7"/><path ${L} d="M19 29c0 7 4.500 12 11 12s11-5 11-12M30 42v8"/>`],
+  energy: ['#2fcf9a', '#0b7a59', `<path ${F} d="M24 7h12a3 3 0 0 1 3 3v2h2a8 8 0 0 1 8 8v25a8 8 0 0 1-8 8H19a8 8 0 0 1-8-8V20a8 8 0 0 1 8-8h2v-2a3 3 0 0 1 3-3z"/><path ${S} d="M33.500 17 19 35.500h9.500L26 48l15.500-19.500H32z"/>`],
   app: ['#9a9f9b', '#5c625e', `<rect ${S} x="13" y="13" width="15" height="15" rx="5.500"/><g ${F}><rect x="32" y="13" width="15" height="15" rx="5.500"/><rect x="13" y="32" width="15" height="15" rx="5.500"/></g><rect fill="#fff" fill-opacity=".62" x="32" y="32" width="15" height="15" rx="5.500"/>`]
 };
 // Tanınmış markaların tətbiqləri öz ikonunu saxlayır
@@ -357,6 +364,7 @@ const RULES = [
   ['recorder', /voicenote|recorder/], ['video', /videoplayer|\.video\//]
 ];
 function themeOf(app) {
+  if (app.id === ENERGY) return 'energy';
   const id = app.id.toLowerCase();
   if (!app.system || BRANDS.test(id)) return null;
   const rule = RULES.find((r) => r[1].test(id));
@@ -392,10 +400,10 @@ function drainIcons() {
   iconTimer = iconQueue.length ? setTimeout(drainIcons, 16) : 0;
 }
 
-// Telefonun "Parametrlər" ikonu Seymur ayarlarını açır; sistem ayarları onun içindədir
+// Telefonun "Parametrlər" ikonu S Phone ayarlarını açır; sistem ayarları onun içindədir
 function openApp(app) {
   closeAll();
-  if (themeOf(app) === 'settings') openSettings(); else A.launch(app.id);
+  if (app.id === ENERGY) A.openEnergy(); else if (themeOf(app) === 'settings') openSettings(); else A.launch(app.id);
 }
 
 function appButton(app) {
@@ -440,7 +448,7 @@ function renderPages() {
 
   const home = el('div', 'page'); home.id = 'home';
   home.innerHTML = `<div class="hero"><div><div class="clock" id="clock"></div><div class="date" id="date"></div></div>
-    <button class="round glass" id="settingsBtn" aria-label="Seymur ayarları">${svg('settings')}</button></div>
+    <button class="round glass" id="settingsBtn" aria-label="S Phone ayarları">${svg('settings')}</button></div>
     <div class="widgets" id="widgets"></div><div class="grid" id="homeGrid"></div>`;
   pager.appendChild(home);
   $('settingsBtn').onclick = openSettings;
@@ -532,7 +540,7 @@ function renderWidgets() {
     [percent(diskUsed, s.diskTotal), '#c98ba0', 'Yaddaş', `${gb(s.diskFree, DISK)} GB boş`],
     [s.battery || 0, s.battery <= 20 && !s.charging ? '#e5483d' : '#7f8b85', 'Batareya', s.charging ? 'Enerji yığır' : `${(s.temperature || 0).toFixed(0)} °C`]
   ].map(([v, color, name, note]) => `<button class="widget glass">${ring(v, color)}<span>${name}</span><small>${note}</small></button>`).join('');
-  [...box.children].forEach((w) => w.addEventListener('click', () => $('pager').scrollTo({ left: 0, behavior: 'smooth' })));
+  [...box.children].forEach((w, i) => w.addEventListener('click', () => { if (swiped) return; if (i === 2) A.openEnergy(); else $('pager').scrollTo({ left: 0, behavior: 'smooth' }); }));
 }
 
 function uptime(seconds) {
@@ -555,7 +563,7 @@ function renderDevice() {
     if (big) { const b = el('div', 'big', big); b.appendChild(el('em', '', note)); c.appendChild(b); }
     if (bar !== null) { const track = el('div', 'bar'), fill = el('i'); fill.style.width = bar + '%'; track.appendChild(fill); c.appendChild(track); }
     rows.forEach(([k, v]) => { const r = el('div', 'row'); r.append(el('span', '', k), el('b', '', String(v))); c.appendChild(r); });
-    if (link) { const b = el('button', 'link', link[0]); b.onclick = () => A.open(link[1]); c.appendChild(b); }
+    if (link) { const b = el('button', 'link', link[0]); b.onclick = () => link[1] === 'energy' ? A.openEnergy() : A.open(link[1]); c.appendChild(b); }
     box.appendChild(c);
   };
   card('ram', 'Operativ yaddaş (RAM)', `${gb(ramUsed, RAM)} GB`, `/ ${gb(s.ramTotal, RAM)} GB istifadədə`, percent(ramUsed, s.ramTotal),
@@ -563,7 +571,7 @@ function renderDevice() {
   card('disk', 'Daxili yaddaş', `${gb(diskUsed, DISK)} GB`, `/ ${gb(s.diskTotal, DISK)} GB dolu`, percent(diskUsed, s.diskTotal),
     [['Boş', `${gb(s.diskFree, DISK)} GB`]], ['Yaddaşı idarə et', 'storage']);
   card('battery', 'Batareya', `${s.battery}%`, s.charging ? 'enerji yığır' : 'istifadədə', s.battery,
-    [['Temperatur', `${(s.temperature || 0).toFixed(1)} °C`], ['Gərginlik', `${((s.voltage || 0) / 1000).toFixed(2)} V`], ['Sağlamlıq', health]], ['Batareya ayarları', 'battery']);
+    [['Temperatur', `${(s.temperature || 0).toFixed(1)} °C`], ['Gərginlik', `${((s.voltage || 0) / 1000).toFixed(2)} V`], ['Sağlamlıq', health]], ['Enerji bölməsini aç', 'energy']);
   card('device', 'Telefon', null, '', null, [
     ['Model', `${s.manufacturer} ${s.model}`], ['Android', `${s.android} (API ${s.sdk})`], ['Təhlükəsizlik yeniləməsi', s.patch || '—'],
     ['Prosessor', `${s.chip} · ${s.cores} nüvə`], ['Arxitektura', s.abi], ['Ekran', `${s.screenWidth} × ${s.screenHeight} · ${s.refresh} Hz`],
@@ -584,7 +592,7 @@ function renderPanel() {
       ${slider('volume', 'sound', s.volume)}${slider('warm', 'book', reading.on ? reading.level : 0)}
       ${tile('torch', 'Fənər', s.torch)}${tile('reading', 'Oxu rejimi', reading.on, 'book')}${tile('camera', 'Kamera', false)}${tile('home', 'Əsas ekran', s.isHome)}
       ${tile('display', 'Parlaqlıq', false)}${tile('sound', 'Səs', false)}${tile('battery', s.battery + '%', false)}${tile('privacy', 'Məxfilik', false)}
-      <button class="pt wide" data-k="seymur">${orb('settings')}<span>Ayarlar</span></button>
+      <button class="pt wide" data-k="settings">${orb('settings')}<span>Ayarlar</span></button>
       <button class="pt wide" data-k="apps">${orb('apps')}<span>Tətbiqlər</span></button>
     </div>${swatches()}`;
   panel.querySelectorAll('[data-k]').forEach((t) => t.onclick = () => {
@@ -593,7 +601,8 @@ function renderPanel() {
     A.haptic();
     if (k === 'torch') A.toggleTorch();
     else if (k === 'reading') { reading.on = !reading.on; applyReading(); renderPanel(); }
-    else if (k === 'seymur') openSettings();
+    else if (k === 'settings') openSettings();
+    else if (k === 'battery') { closeAll(); A.openEnergy(); }
     else if (k === 'apps') { closeAll(); openLibrary(false); }
     else if (k === 'home' && !stats.isHome) A.requestHome();
     else A.open(k);
@@ -618,7 +627,7 @@ function bindSlider(box) {
 }
 function openPanel() { refreshStats(); renderPanel(); $('panel').classList.add('open'); $('status').classList.add('light'); }
 
-/* ---------- Seymur ayarları ---------- */
+/* ---------- S Phone ayarları ---------- */
 function setRow({ icon, title, note, value, toggle, run, chevron = true }) {
   const b = el('button', 'set');
   if (icon) b.innerHTML = glassChip(icon, 'chip');
@@ -634,16 +643,24 @@ function group(box, caption, rows) {
   const g = el('div', 'group'); rows.forEach((r) => g.appendChild(r)); box.appendChild(g);
   return g;
 }
-const RESTRICTED = 'İcazə düyməsi boz görünsə: Seymur OS tətbiq məlumatı → yuxarıda ⋮ → “Məhdudlaşdırılmış ayarlara icazə ver”.';
+const RESTRICTED = 'İcazə düyməsi boz görünsə: S Phone OS tətbiq məlumatı → yuxarıda ⋮ → “Məhdudlaşdırılmış ayarlara icazə ver”.';
 
 function renderSettings() {
   const box = $('settings'), top = box.scrollTop, s = stats, health = smartCheck();
   box.innerHTML = `<div class="head"><h1>Parametrlər</h1><button class="close glass" data-close>Bağla</button></div>`;
   const profile = el('div', 'group profile');
-  profile.innerHTML = `<div class="avatar">S</div><div><strong>Seymur OS</strong><small>Versiya ${VERSION}</small></div>`;
+  profile.innerHTML = `<div class="avatar">S</div><div><strong>S Phone OS</strong><small>Versiya ${VERSION}</small></div>`;
   box.appendChild(profile);
   group(box, '', [
     setRow({ icon: 'smart', title: 'Ağıllı Köməkçi', note: health.tips.length ? `${health.tips.length} tövsiyə var` : 'Hər şey qaydasındadır', value: `${health.score}/100`, run: openSmart })
+  ]);
+
+  const auto = A.canOverlay();
+  group(box, 'Enerji və şarj ekranı', [
+    setRow({ icon: 'battery', title: 'Enerji', note: 'Görünüş, xəbərdarlıqlar və şarj tarixçəsi', value: `${s.battery}%`, run: () => A.openEnergy() }),
+    setRow({ icon: 'display', title: 'Şarj ekranına bax', run: () => A.previewCharge() }),
+    setRow({ icon: 'open', title: 'Şarja qoşanda özü açılsın', note: auto ? 'İcazə verilib' : 'İcazə vermək üçün toxunun', value: auto ? '✓' : undefined, run: () => A.requestOverlay() }),
+    setRow({ icon: 'info', title: 'Bildirişlər', note: 'Dolma, qızma və zəif batareya xəbərdarlıqları', value: A.notificationsAllowed() ? '✓' : undefined, run: () => A.requestNotifications() })
   ]);
 
   box.appendChild(el('div', 'caption', 'Oxu rejimi'));
@@ -652,9 +669,9 @@ function renderSettings() {
   const pad = el('div', 'pad');
   pad.innerHTML = `<div class="label"><span>Sarılıq</span><span id="warmValue">${reading.level}%</span></div><input id="warmRange" type="range" min="10" max="100" value="${reading.level}" style="--v:${(reading.level - 10) / 0.9}%">`;
   g.appendChild(pad);
-  g.appendChild(setRow({ icon: 'display', title: 'Bütün tətbiqlərdə işləsin', note: A.canOverlay() ? 'İcazə verilib' : 'Hazırda yalnız Seymur OS daxilində. İcazə vermək üçün toxunun', value: A.canOverlay() ? '✓' : undefined, run: () => A.requestOverlay() }));
+  g.appendChild(setRow({ icon: 'display', title: 'Bütün tətbiqlərdə işləsin', note: A.canOverlay() ? 'İcazə verilib' : 'Hazırda yalnız S Phone OS daxilində. İcazə vermək üçün toxunun', value: A.canOverlay() ? '✓' : undefined, run: () => A.requestOverlay() }));
   box.appendChild(g);
-  if (!A.canOverlay()) { box.appendChild(el('div', 'note', RESTRICTED)); group(box, '', [setRow({ icon: 'info', title: 'Seymur OS tətbiq məlumatı', run: () => A.open('appinfo') })]); }
+  if (!A.canOverlay()) { box.appendChild(el('div', 'note', RESTRICTED)); group(box, '', [setRow({ icon: 'info', title: 'S Phone OS tətbiq məlumatı', run: () => A.open('appinfo') })]); }
 
   box.appendChild(el('div', 'caption', 'Menyu rəngi'));
   const colors = el('div', 'group pad');
@@ -680,7 +697,7 @@ function renderSettings() {
     setRow({ icon: 'location', title: 'Məkan', run: () => A.open('location') }),
     setRow({ icon: 'device', title: 'Telefon haqqında', run: () => A.open('about') })
   ]);
-  group(box, 'Əsas ekran', [setRow({ icon: 'home', title: 'Əsas ekran tətbiqi', value: s.isHome ? 'Seymur OS' : 'Seçin', run: () => s.isHome ? A.open('home') : A.requestHome() })]);
+  group(box, 'Əsas ekran', [setRow({ icon: 'home', title: 'Əsas ekran tətbiqi', value: s.isHome ? 'S Phone OS' : 'Seçin', run: () => s.isHome ? A.open('home') : A.requestHome() })]);
 
   $('warmRange').oninput = (e) => {
     reading.level = +e.target.value; $('warmValue').textContent = reading.level + '%';
@@ -723,7 +740,7 @@ function renderSmart() {
   if (!A.usageAccess()) {
     group(box, 'İstifadə etmədiyiniz tətbiqlər', [
       setRow({ icon: 'apps', title: 'İcazə ver və tap', note: '30 gündür açmadığınız tətbiqləri və tutduqları yeri göstərir. Məlumat telefondan kənara çıxmır.', run: () => A.requestUsage() }),
-      setRow({ icon: 'info', title: 'Seymur OS tətbiq məlumatı', run: () => A.open('appinfo') })
+      setRow({ icon: 'info', title: 'S Phone OS tətbiq məlumatı', run: () => A.open('appinfo') })
     ]);
     box.appendChild(el('div', 'note', RESTRICTED));
     return;
@@ -767,7 +784,7 @@ function openSheet(app) {
   if (dock.includes(app.id)) item('minus', 'Dokdan çıxar', () => { dock = dock.filter((i) => i !== app.id); changed(); });
   else if (dock.filter((i) => apps.some((a) => a.id === i)).length < 4) item('plus', 'Doka əlavə et', () => { dock = dock.filter((i) => apps.some((a) => a.id === i)).concat(app.id); changed(); });
   item('front', 'Əvvələ gətir', () => { front = [app.id].concat(front.filter((i) => i !== app.id)); changed(); });
-  item('info', 'Tətbiq məlumatı və silmə', () => A.appInfo(app.id));
+  if (app.id !== ENERGY) item('info', 'Tətbiq məlumatı və silmə', () => A.appInfo(app.id));
   sheetDown = null;
   sheet.classList.add('open');
 }
@@ -807,24 +824,30 @@ document.addEventListener('touchend', (e) => {
 /* ---------- İlk quraşdırma ---------- */
 function renderSetup() {
   const box = $('setup');
+  const overlay = A.canOverlay(), notify = A.notificationsAllowed(), allowed = overlay && notify;
+  const mark = (ok) => ok ? '✓' : '○';
   const steps = [
-    ['Seymur OS', 'Telefonunuz üçün ağ, zərif əsas ekran. Quraşdırma bir dəqiqədən az çəkir.', 'Başla', null],
+    ['S Phone OS', 'Telefonunuz üçün ağ, zərif sistem görünüşü: əsas ekran, menyu və şarj ekranı bir yerdə.', 'Başla', null],
     stats.isHome
-      ? ['Hazırdır', 'Seymur OS artıq əsas ekran kimi seçilib.', 'Davam et', null]
-      : ['Əsas ekran', 'Açılan pəncərədə “Seymur OS” seçin. İstənilən vaxt telefon ayarlarından əvvəlki ekrana qayıda bilərsiniz.', 'Əsas ekran kimi qur', 'Ayarlardan seçəcəm'],
-    ['Son addım', 'Aşağıdan yuxarı sürüşdürün — menyu. Aşağı sürüşdürün — axtarış. Güc düyməsini saxlayıb “Yenidən başlat” seçsəniz, telefon Seymur OS ilə açılacaq.', 'Seymur OS-a keç', null]
+      ? ['Hazırdır', 'S Phone OS artıq əsas ekran kimi seçilib.', 'Davam et', null]
+      : ['Əsas ekran', 'Açılan pəncərədə “S Phone OS” seçin. İstənilən vaxt telefon ayarlarından əvvəlki ekrana qayıda bilərsiniz.', 'Əsas ekran kimi qur', 'Ayarlardan seçəcəm'],
+    allowed
+      ? ['Şarj ekranı', 'İcazələr verilib. Telefonu şarja qoşanda batareya ekranı açılacaq.', 'Davam et', null]
+      : ['Şarj ekranı', `Şarja qoşanda batareya ekranının açılması üçün iki icazə lazımdır.\n${mark(overlay)} Digər tətbiqlərin üstündə göstər\n${mark(notify)} Bildirişlər`, 'İcazə ver', 'Tətbiq məlumatı'],
+    ['Son addım', 'Aşağıdan yuxarı sürüşdürün — menyu. Aşağı sürüşdürün — axtarış. “Enerji” ikonu batareya və şarj ayarlarını açır.', 'S Phone OS-a keç', null]
   ];
   const [title, text, main, second] = steps[setupStep];
-  box.innerHTML = `<div><div class="emblem gi" style="${tone(TINT.home)}"><span>S</span></div><h3>${title}</h3><p>${text}</p></div>
+  box.innerHTML = `<div><div class="emblem gi" style="${tone(TINT.home)}"><span>S</span></div><h3>${title}</h3><p>${text}</p>${setupStep === 2 && !overlay && A.sdk() >= 33 ? `<p class="restricted">${RESTRICTED}</p>` : ''}</div>
     <div class="actions"><button class="primary" id="next">${main}</button>${second ? `<button class="secondary" id="alt">${second}</button><button class="secondary" id="skip">Sonra</button>` : ''}</div>`;
   $('next').onclick = () => {
     if (setupStep === 1 && !stats.isHome) { A.requestHome(); return; }
-    if (setupStep === 2) { save('setupDone', true); box.classList.remove('open'); if (!A.netTypeAllowed()) A.requestNetType(); return; }
+    if (setupStep === 2 && !allowed) { if (!overlay) A.requestOverlay(); else A.requestNotifications(); return; }
+    if (setupStep === 3) { save('setupDone', true); box.classList.remove('open'); if (!A.netTypeAllowed()) A.requestNetType(); return; }
     setupStep++; renderSetup();
   };
   if (second) {
-    $('alt').onclick = () => A.open('home');
-    $('skip').onclick = () => { setupStep = 2; renderSetup(); };
+    $('alt').onclick = () => A.open(setupStep === 1 ? 'home' : 'appinfo');
+    $('skip').onclick = () => { setupStep++; renderSetup(); };
   }
 }
 
@@ -833,7 +856,7 @@ function refreshStats() { stats = JSON.parse(A.stats()); renderStatus(); renderI
 function refreshApps() {
   const raw = A.apps();
   if (raw === appsKey) return false;
-  appsKey = raw; apps = JSON.parse(raw); iconCache.clear();
+  appsKey = raw; apps = JSON.parse(raw).concat({ id: ENERGY, name: 'Enerji', system: false }); iconCache.clear();
   return true;
 }
 function defaultDock() {
@@ -882,12 +905,12 @@ window.onBack = () => {
 
 (function init() {
   $('searchPill').innerHTML = svg('search') + '<span>Axtar</span>';
-  applyAccent();
+  applyAccent(); A.setAccent(accent.a, accent.d);
   const insets = JSON.parse(A.insets()); window.onInsets(insets.top, insets.bottom);
   if (insets.cutout) window.onCutout(...insets.cutout);
   refreshStats(); refreshApps(); applyReading();
   dock = load('dock', null) || defaultDock();
-  front = load('front', []);
+  front = load('front', [ENERGY]);
   save('dock', dock);
   renderDock(); renderPages();
   $('pager').scrollLeft = $('pager').clientWidth; markDot();
