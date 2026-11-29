@@ -1,5 +1,6 @@
 package com.seymur.os
 
+import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AppOpsManager
@@ -34,6 +35,7 @@ import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.util.Base64
 import android.view.HapticFeedbackConstants
@@ -133,6 +135,18 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         web.destroy()
         super.onDestroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 8) return
+        // İcazə pəncərəsi əvvəl rədd edilibsə, Android onu yenidən göstərmir
+        if (grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED &&
+            permissions.isNotEmpty() && !shouldShowRequestPermissionRationale(permissions[0])
+        ) {
+            toast("İcazəni tətbiq məlumatı → İcazələr bölməsindən verin")
+        }
+        js("onResumeApp")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -241,17 +255,47 @@ class MainActivity : Activity() {
 
         // -1: siqnal göstərilmir (SIM yoxdur və ya məlumat əlçatan deyil)
         var signal = -1
+        var netType = ""
         try {
-            val telephony = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            var telephony = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            // İki SIM olanda mobil internet üçün seçilmiş kart oxunur
+            val dataSim = SubscriptionManager.getDefaultDataSubscriptionId()
+            if (dataSim != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                telephony = telephony.createForSubscriptionId(dataSim)
+            }
             if (Build.VERSION.SDK_INT >= 28 && telephony.simState == TelephonyManager.SIM_STATE_READY) {
                 signal = telephony.signalStrength?.level ?: 0
             }
+            if (canReadNetworkType()) netType = networkTypeName(telephony.dataNetworkType)
         } catch (e: Exception) {
-            signal = -1
+            // Bəzi telefonlar bu məlumatı vermir; status barda sadəcə göstərilmir
         }
         o.put("signal", signal)
+        o.put("netType", netType)
         o.put("airplane", Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
         return o
+    }
+
+    /** Android 13+ icazəni özü verir, köhnə versiyalarda istifadəçi təsdiq etməlidir */
+    private fun phonePermission(): String =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_BASIC_PHONE_STATE
+        else Manifest.permission.READ_PHONE_STATE
+
+    private fun canReadNetworkType(): Boolean =
+        checkSelfPermission(phonePermission()) == PackageManager.PERMISSION_GRANTED
+
+    private fun networkTypeName(type: Int): String = when (type) {
+        TelephonyManager.NETWORK_TYPE_NR -> "5G"
+        TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
+        TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_HSDPA,
+        TelephonyManager.NETWORK_TYPE_HSUPA, TelephonyManager.NETWORK_TYPE_HSPA,
+        TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_TD_SCDMA,
+        TelephonyManager.NETWORK_TYPE_EVDO_0, TelephonyManager.NETWORK_TYPE_EVDO_A,
+        TelephonyManager.NETWORK_TYPE_EVDO_B, TelephonyManager.NETWORK_TYPE_EHRPD -> "3G"
+        TelephonyManager.NETWORK_TYPE_EDGE -> "E"
+        TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_GSM,
+        TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT -> "2G"
+        else -> ""
     }
 
     private fun collectStats(): JSONObject {
@@ -552,6 +596,14 @@ class MainActivity : Activity() {
             runOnUiThread {
                 start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
             }
+        }
+
+        @JavascriptInterface
+        fun netTypeAllowed(): Boolean = canReadNetworkType()
+
+        @JavascriptInterface
+        fun requestNetType() {
+            runOnUiThread { requestPermissions(arrayOf(phonePermission()), 8) }
         }
 
         @JavascriptInterface

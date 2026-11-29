@@ -2,6 +2,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Status barda şəbəkə növü (3G, LTE, 5G) -->
+    <uses-permission android:name="android.permission.READ_BASIC_PHONE_STATE" />
+    <uses-permission
+        android:name="android.permission.READ_PHONE_STATE"
+        android:maxSdkVersion="32" />
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
     <!-- Oxu rejimi bütün ekranda işləsin (istifadəçi ayarlardan icazə verir) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Ağıllı Köməkçi: istifadə olunmayan tətbiqlər (istifadəçi ayarlardan icazə verir) -->
