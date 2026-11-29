@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -30,10 +31,13 @@ import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telephony.TelephonyManager
 import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -99,7 +103,13 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "Android")
         setContentView(web)
         applyEdgeToEdge()
+        hideSystemStatusBar()
         web.loadUrl("file:///android_asset/index.html")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemStatusBar()
     }
 
     override fun onResume() {
@@ -132,16 +142,44 @@ class MainActivity : Activity() {
     }
 
     private fun applyEdgeToEdge() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (Build.VERSION.SDK_INT >= 28) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+            if (id > 0) insetTop = (resources.getDimensionPixelSize(id) / resources.displayMetrics.density).toInt()
+            return
+        }
         window.setDecorFitsSystemWindows(false)
         web.setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            val keyboard = insets.getInsets(WindowInsets.Type.ime())
+            // Sistem status barı gizlidir, amma onun hündürlüyü qədər yer saxlanılır
+            val top = insets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout()).top
+            val navigation = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+            val keyboard = insets.getInsets(WindowInsets.Type.ime()).bottom
             val density = resources.displayMetrics.density
-            insetTop = (bars.top / density).toInt()
-            insetBottom = (maxOf(bars.bottom, keyboard.bottom) / density).toInt()
+            insetTop = (maxOf(top, cutout) / density).toInt()
+            insetBottom = (maxOf(navigation, keyboard) / density).toInt()
             js("onInsets", "$insetTop,$insetBottom")
             WindowInsets.CONSUMED
+        }
+    }
+
+    /** Əsas ekranda sistem status barı gizlədilir; yuxarıdan sürüşdürəndə müvəqqəti görünür */
+    private fun hideSystemStatusBar() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let {
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                it.hide(WindowInsets.Type.statusBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
         }
     }
 
@@ -153,8 +191,57 @@ class MainActivity : Activity() {
 
     // ---------------- Telefon məlumatları ----------------
 
-    private fun collectStats(): JSONObject {
+    /** Status bar üçün: batareya, şəbəkə, siqnal gücü, təyyarə rejimi */
+    private fun collectStatus(): JSONObject {
         val o = JSONObject()
+
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (battery != null) {
+            val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
+            val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            o.put("battery", level * 100 / scale)
+            o.put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
+            o.put("temperature", battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0)
+            o.put("voltage", battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0))
+            o.put("health", battery.getIntExtra(BatteryManager.EXTRA_HEALTH, 0))
+        }
+
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        o.put(
+            "network", when {
+                caps == null -> "none"
+                wifi -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
+                else -> "other"
+            }
+        )
+        var wifiLevel = 3
+        if (wifi && caps != null && Build.VERSION.SDK_INT >= 29) {
+            val dbm = caps.signalStrength
+            if (dbm != Int.MIN_VALUE) wifiLevel = if (dbm >= -60) 3 else if (dbm >= -72) 2 else 1
+        }
+        o.put("wifiLevel", wifiLevel)
+
+        // -1: siqnal göstərilmir (SIM yoxdur və ya məlumat əlçatan deyil)
+        var signal = -1
+        try {
+            val telephony = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            if (Build.VERSION.SDK_INT >= 28 && telephony.simState == TelephonyManager.SIM_STATE_READY) {
+                signal = telephony.signalStrength?.level ?: 0
+            }
+        } catch (e: Exception) {
+            signal = -1
+        }
+        o.put("signal", signal)
+        o.put("airplane", Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
+        return o
+    }
+
+    private fun collectStats(): JSONObject {
+        val o = collectStatus()
 
         val memory = ActivityManager.MemoryInfo()
         (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
@@ -172,29 +259,6 @@ class MainActivity : Activity() {
             diskFree = fs.availableBytes
         }
         o.put("diskTotal", diskTotal).put("diskFree", diskFree)
-
-        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        if (battery != null) {
-            val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
-            val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-            val status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            o.put("battery", level * 100 / scale)
-            o.put("charging", status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL)
-            o.put("temperature", battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0)
-            o.put("voltage", battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0))
-            o.put("health", battery.getIntExtra(BatteryManager.EXTRA_HEALTH, 0))
-        }
-
-        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-        o.put(
-            "network", when {
-                caps == null -> "none"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "mobile"
-                else -> "other"
-            }
-        )
 
         o.put("manufacturer", Build.MANUFACTURER)
         o.put("model", Build.MODEL)
@@ -229,12 +293,16 @@ class MainActivity : Activity() {
         val apps = packageManager.queryIntentActivities(intent, 0)
             .filter { it.activityInfo.packageName != packageName }
             .map {
-                ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString() to
-                    it.loadLabel(packageManager).toString()
+                val flags = it.activityInfo.applicationInfo.flags
+                Triple(
+                    ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString(),
+                    it.loadLabel(packageManager).toString(),
+                    flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                )
             }
             .sortedWith(Comparator { a, b -> collator.compare(a.second, b.second) })
         val result = JSONArray()
-        apps.forEach { result.put(JSONObject().put("id", it.first).put("name", it.second)) }
+        apps.forEach { result.put(JSONObject().put("id", it.first).put("name", it.second).put("system", it.third)) }
         return result
     }
 
@@ -395,6 +463,9 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun stats(): String = collectStats().toString()
+
+        @JavascriptInterface
+        fun status(): String = collectStatus().toString()
 
         @JavascriptInterface
         fun apps(): String = listApps().toString()
