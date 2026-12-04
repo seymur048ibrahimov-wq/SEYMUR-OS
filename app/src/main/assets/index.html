@@ -359,17 +359,163 @@ const WALLS = [
   { name: 'Dəniz', base: ['#eef9ff', '#dcf0f7', '#d5ecea'], spots: [[.1, .1, .8, '#5ab8ff', .38], [1.05, .55, .8, '#42d6c0', .38], [.1, 1, .9, '#5a8dff', .26]] },
   { name: 'Zümrüd', base: ['#eafaf2', '#cdeedd', '#b5e2cd'], spots: [[.9, .08, .8, '#ffffff', .8], [-.05, .55, .85, 'accent', .42], [1, 1, .9, 'accent', .5]] },
   { name: 'Qum', base: ['#fbf8f2', '#f1ebdf', '#e8e0d2'], spots: [[.15, .08, .75, '#ffffff', .85], [1.05, .48, .78, '#d9b27c', .3], [0, 1, .85, '#a3b39b', .32]] },
-  { name: 'Gecə', dark: true, base: ['#101a2b', '#0a1120', '#060a13'], spots: [[.95, .08, .8, '#3d63d8', .55], [-.05, .52, .8, 'accent', .38], [.9, 1, .9, '#7a3fc4', .42]] }
+  { name: 'Gecə', dark: true, base: ['#101a2b', '#0a1120', '#060a13'], spots: [[.95, .08, .8, '#3d63d8', .55], [-.05, .52, .8, 'accent', .38], [.9, 1, .9, '#7a3fc4', .42]] },
+  { name: 'Plata', dark: true, board: true, base: ['#0f1d19', '#0a1512', '#060d0b'], spots: [] }
 ];
-if (!WALLS[prefs.wall]) prefs.wall = 0;
+const BOARD_WALL = WALLS.length - 1;
+if (!WALLS[prefs.wall]) prefs.wall = BOARD_WALL;
+// Bir dəfəlik: ana ekranın arxası telefonun içi (plata) olsun
+if (!load('plataWall', false)) { prefs.wall = BOARD_WALL; save('plataWall', true); savePrefs(); }
+
+/* ---------- Plata: telefonun içi (çiplər, kamera, batareya, mis xətlər) ---------- */
+const boardCache = {};
+function boardImage(aspect = 16 / 9, quality = .9) {
+  const W = 1080, H = Math.round(W * Math.max(1.2, aspect)), key = H + accent.a + quality;
+  if (boardCache[key]) return boardCache[key];
+  if (Object.keys(boardCache).length > 6) Object.keys(boardCache).forEach((k) => delete boardCache[k]);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  let seed = 20261204; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const lin = (x0, y0, x1, y1, stops) => { const l = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => l.addColorStop(o, col)); return l; };
+  const text = (t, x, y, size, col, weight = 600, align = 'center') => { g.font = `${weight} ${size}px -apple-system,Roboto,sans-serif`; g.fillStyle = col; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+
+  // Lövhə (lak örtüyü)
+  g.fillStyle = lin(0, 0, W, H, [[0, '#13241f'], [.5, '#0b1714'], [1, '#050b09']]); g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(140,220,190,.045)';
+  for (let x = 9; x < W; x += 18) for (let y = 9; y < H; y += 18) g.fillRect(x, y, 2, 2);
+
+  // Mis xətlər və keçid dəlikləri
+  const via = (x, y, r = 5) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#c9a35c'; g.fill(); g.beginPath(); g.arc(x, y, r * .45, 0, 7); g.fillStyle = '#071009'; g.fill(); };
+  const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1], [.7071, .7071], [-.7071, .7071], [.7071, -.7071], [-.7071, -.7071]];
+  const route = (col, width, count, glow) => {
+    for (let i = 0; i < count; i++) {
+      let x = rnd() * W, y = rnd() * H, d = DIRS[(rnd() * 4) | 0];
+      g.beginPath(); g.moveTo(x, y); via(x, y, width + 2.5); g.beginPath(); g.moveTo(x, y);
+      const steps = 2 + ((rnd() * 4) | 0), pts = [];
+      for (let s = 0; s < steps; s++) {
+        const len = 40 + rnd() * 200; x += d[0] * len; y += d[1] * len; g.lineTo(x, y); pts.push([x, y]);
+        d = DIRS[(rnd() * 8) | 0];
+      }
+      g.lineWidth = width; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = col;
+      if (glow) { g.shadowColor = glow; g.shadowBlur = 14; }
+      g.stroke(); g.shadowBlur = 0;
+      via(x, y, width + 2.5);
+    }
+  };
+  route('rgba(201,163,92,.32)', 2, 90);
+  route('rgba(201,163,92,.5)', 3.5, 34);
+  // Paralel şin (bus) xətləri
+  const bus = (x, y, n, len, vertical) => { for (let i = 0; i < n; i++) { g.beginPath(); const o = i * 11; vertical ? (g.moveTo(x + o, y), g.lineTo(x + o, y + len), g.lineTo(x + o + 30, y + len + 30)) : (g.moveTo(x, y + o), g.lineTo(x + len, y + o), g.lineTo(x + len + 30, y + o + 30)); g.lineWidth = 3; g.strokeStyle = 'rgba(214,176,104,.55)'; g.stroke(); } };
+  bus(W * .32, H * .2, 9, H * .1, true); bus(W * .66, H * .34, 8, W * .1, false); bus(W * .1, H * .52, 7, W * .2, false); bus(W * .6, H * .5, 8, H * .1, true);
+  // Menyu rəngində işıqlanan xətlər
+  route(spotColor('accent', .9), 2.5, 9, spotColor('accent', .8));
+
+  // Kiçik SMD hissələr (kondensator, rezistor)
+  for (let i = 0; i < 170; i++) {
+    const x = rnd() * W, y = rnd() * H, vert = rnd() > .5, w = vert ? 10 : 22, h = vert ? 22 : 10, cap = rnd() > .45;
+    g.fillStyle = cap ? '#a47a4c' : '#121416'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#c8ccd0'; vert ? (g.fillRect(x, y, w, 5), g.fillRect(x, y + h - 5, w, 5)) : (g.fillRect(x, y, 5, h), g.fillRect(x + w - 5, y, 5, h));
+  }
+
+  // Ekranlayıcı (EMI) çərçivəsi
+  const shield = (x, y, w, h) => {
+    rr(x, y, w, h, 18); g.fillStyle = lin(x, y, x + w, y + h, [[0, '#9aa1a8'], [.35, '#d9dde1'], [.55, '#8d949b'], [1, '#c3c8cd']]); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 14; i < w - 10; i += 26) { g.beginPath(); g.arc(x + i, y + 9, 3, 0, 7); g.fill(); g.beginPath(); g.arc(x + i, y + h - 9, 3, 0, 7); g.fill(); }
+  };
+  const chip = (x, y, w, h, title, sub) => {
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
+    rr(x, y, w, h, 10); g.fillStyle = lin(x, y, x, y + h, [[0, '#24282d'], [1, '#121418']]); g.fill();
+    g.shadowBlur = 0; g.shadowOffsetY = 0;
+    g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#c9a35c'; for (let i = 16; i < w - 10; i += 16) { g.fillRect(x + i, y - 6, 6, 6); g.fillRect(x + i, y + h, 6, 6); }
+    for (let i = 16; i < h - 10; i += 16) { g.fillRect(x - 6, y + i, 6, 6); g.fillRect(x + w, y + i, 6, 6); }
+    g.beginPath(); g.arc(x + 16, y + 16, 5, 0, 7); g.fillStyle = 'rgba(255,255,255,.25)'; g.fill();
+    text(title, x + w / 2, y + h / 2 - (sub ? 13 : 0), Math.min(30, w / 7), 'rgba(216,221,226,.4)', 700);
+    if (sub) text(sub, x + w / 2, y + h / 2 + 20, Math.min(20, w / 10), 'rgba(160,170,178,.3)', 500);
+  };
+
+  // Əsas prosessor (SoC) metal qapaq altında
+  const sx = W * .3, sy = H * .33, sw = W * .4;
+  shield(sx - 26, sy - 26, sw + 52, sw + 52);
+  chip(sx, sy, sw, sw, 'S PHONE', 'SX-1 · 3nm · 8 nüvə');
+  g.fillStyle = spotColor('accent', .85); g.fillRect(sx + sw * .3, sy + sw * .72, sw * .4, 4);
+  chip(W * .75, H * .35, W * .2, W * .16, 'RAM', 'LPDDR5X 12GB');
+  chip(W * .05, H * .35, W * .2, W * .16, 'UFS 4.0', '256GB');
+  chip(W * .07, H * .5, W * .12, W * .12, 'PMIC', '');
+  chip(W * .8, H * .5, W * .13, W * .1, '5G', 'modem');
+
+  // Elastik konnektorlar (flex)
+  const flex = (x, y, w, h) => {
+    rr(x, y, w, h, 6); g.fillStyle = '#c47a26'; g.fill();
+    rr(x + 8, y + 8, w - 16, h - 16, 4); g.fillStyle = '#1b1e22'; g.fill();
+    g.fillStyle = '#d8b46a'; for (let i = x + 14; i < x + w - 14; i += 10) g.fillRect(i, y + 12, 5, h - 24);
+  };
+  flex(W * .1, H * .27, W * .26, 46); flex(W * .62, H * .27, W * .3, 46); flex(W * .38, H * .6, W * .24, 46);
+
+  // Kamera modulu (yuxarı sol)
+  const cx = W * .055, cy = H * .03, cw = W * .44;
+  g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 30; g.shadowOffsetY = 10;
+  rr(cx, cy, cw, cw, 70); g.fillStyle = lin(cx, cy, cx + cw, cy + cw, [[0, '#3a3f46'], [.5, '#1b1e22'], [1, '#2c3036']]); g.fill();
+  g.shadowBlur = 0; g.shadowOffsetY = 0;
+  g.strokeStyle = 'rgba(220,225,230,.55)'; g.lineWidth = 3; g.stroke();
+  const lens = (x, y, r) => {
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = lin(x - r, y - r, x + r, y + r, [[0, '#f1f3f5'], [.5, '#8e959c'], [1, '#d5d9dd']]); g.fill();
+    g.beginPath(); g.arc(x, y, r * .86, 0, 7); g.fillStyle = '#060708'; g.fill();
+    const glass = g.createRadialGradient(x - r * .2, y - r * .2, r * .05, x, y, r * .72);
+    glass.addColorStop(0, '#2a3f7a'); glass.addColorStop(.45, '#151b3a'); glass.addColorStop(.8, '#3a1f4d'); glass.addColorStop(1, '#050507');
+    g.beginPath(); g.arc(x, y, r * .72, 0, 7); g.fillStyle = glass; g.fill();
+    g.beginPath(); g.arc(x, y, r * .3, 0, 7); g.fillStyle = '#020203'; g.fill();
+    g.beginPath(); g.arc(x, y, r * .55, Math.PI * 1.1, Math.PI * 1.55); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = r * .07; g.stroke();
+    g.beginPath(); g.arc(x + r * .25, y + r * .22, r * .08, 0, 7); g.fillStyle = 'rgba(140,200,255,.5)'; g.fill();
+  };
+  const lr = cw * .2;
+  lens(cx + cw * .28, cy + cw * .28, lr); lens(cx + cw * .28, cy + cw * .72, lr); lens(cx + cw * .72, cy + cw * .5, lr);
+  g.beginPath(); g.arc(cx + cw * .72, cy + cw * .2, cw * .055, 0, 7); g.fillStyle = lin(0, cy, 0, cy + cw * .3, [[0, '#fff4cf'], [1, '#e0b45a']]); g.fill();
+  g.beginPath(); g.arc(cx + cw * .72, cy + cw * .8, cw * .025, 0, 7); g.fillStyle = '#000'; g.fill();
+  text('50MP · OIS', cx + cw / 2, cy + cw + 26, 20, 'rgba(216,221,226,.55)', 600);
+
+  // Ön kamera və qulaqlıq dinamiki (yuxarı sağ)
+  g.beginPath(); g.arc(W * .78, H * .09, 34, 0, 7); g.fillStyle = '#1a1d21'; g.fill(); lens(W * .78, H * .09, 26);
+  rr(W * .6, H * .17, W * .33, 30, 15); g.fillStyle = '#16191c'; g.fill(); g.fillStyle = 'rgba(200,205,210,.25)';
+  for (let i = W * .62; i < W * .91; i += 14) { g.beginPath(); g.arc(i, H * .17 + 15, 3, 0, 7); g.fill(); }
+
+  // Batareya (aşağı)
+  const by = H * .68, bh = H * .28, bx = W * .08, bw = W * .84;
+  g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 26; g.shadowOffsetY = -4;
+  rr(bx, by, bw, bh, 30); g.fillStyle = lin(bx, by, bx + bw, by + bh, [[0, '#2b2f35'], [.4, '#17191d'], [1, '#22262b']]); g.fill();
+  g.shadowBlur = 0; g.shadowOffsetY = 0;
+  g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 2; g.stroke();
+  flex(bx + bw * .38, by - 34, bw * .24, 52);
+  text('S PHONE', W / 2, by + bh * .38, 46, 'rgba(230,234,238,.4)', 800);
+  text('Li-Ion Polymer · 5000 mAh · 3.87V', W / 2, by + bh * .52, 24, 'rgba(200,206,212,.3)', 500);
+  g.fillStyle = spotColor('accent', .9); g.fillRect(W / 2 - 60, by + bh * .62, 120, 5);
+
+  // Vintlər
+  const screw = (x, y) => {
+    g.beginPath(); g.arc(x, y, 15, 0, 7); g.fillStyle = lin(x - 15, y - 15, x + 15, y + 15, [[0, '#eef0f2'], [1, '#7c838a']]); g.fill();
+    g.strokeStyle = '#3d4247'; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.moveTo(x, y - 7); g.lineTo(x, y + 7); g.stroke();
+  };
+  [[.04, .025], [.96, .025], [.04, .3], [.96, .3], [.04, .64], [.96, .64], [.04, .985], [.96, .985]].forEach(([x, y]) => screw(W * x, H * y));
+
+  // Oxunaqlıq üçün kənarları tündləşdir
+  const v = g.createRadialGradient(W / 2, H * .45, W * .3, W / 2, H * .45, H * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 0, W, H);
+
+  return (boardCache[key] = c.toDataURL('image/jpeg', quality));
+}
 const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const spotColor = (c, a) => `rgba(${hexRgb(c === 'accent' ? accent.a : c).join(',')},${a})`;
 // Ləkənin radiusu ekranın eninə görədir; aspect = hündürlük / en
 function wallCss(w, aspect = 16 / 9) {
+  if (w.board) return `url(${boardImage(aspect, aspect === 16 / 9 ? .7 : .9)}) center/cover no-repeat #0a1512`;
   const spots = w.spots.map(([x, y, r, c, a]) => `radial-gradient(ellipse ${r * 100}% ${r * 100 / aspect}% at ${x * 100}% ${y * 100}%,${spotColor(c, a)},transparent 100%)`);
   return spots.concat(`linear-gradient(170deg,${w.base[0]},${w.base[1]} 60%,${w.base[2]})`).join(',');
 }
 function wallImage(w) {
+  if (w.board) return boardImage(Math.max(1.6, screen.height / screen.width || 2.17), .92);
   const c = document.createElement('canvas'); c.width = 1080; c.height = Math.round(1080 * Math.max(1.6, screen.height / screen.width || 2.17));
   const g = c.getContext('2d'), base = g.createLinearGradient(0, 0, 0, c.height);
   [0, .6, 1].forEach((stop, i) => base.addColorStop(stop, w.base[i]));
